@@ -64,6 +64,11 @@ class Exhibitor extends Model
         return $this->hasOne(ExhibitorCatalogProfile::class);
     }
 
+    public function socialPublication(): HasOne
+    {
+        return $this->hasOne(ExhibitorSocialPublication::class);
+    }
+
     public function badges(): HasMany
     {
         return $this->hasMany(Badge::class);

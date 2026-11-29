@@ -31,6 +31,9 @@ use App\Http\Controllers\SalonPlanController;
 use App\Http\Controllers\ExhibitorCatalogProfileController;
 use App\Http\Controllers\CommercialCatalogController;
 use App\Http\Controllers\Admin\ExhibitorCatalogController;
+use App\Http\Controllers\Admin\SocialPublicationController as AdminSocialPublicationController;
+use App\Http\Controllers\CommercialSocialPublicationController;
+use App\Http\Controllers\ExhibitorSocialPublicationController;
 
 
 Route::get('/', function () {
@@ -58,6 +61,9 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->midd
 
 Route::middleware(['auth', 'role:admin'])->get('/admin', AdminDashboardController::class)->name('admin.index');
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/publications-exposants', [AdminSocialPublicationController::class, 'index'])->name('social-publications.index');
+    Route::get('/publications-exposants/{exhibitor}/logo', [AdminSocialPublicationController::class, 'logo'])->whereNumber('exhibitor')->name('social-publications.logo');
+    Route::get('/publications-exposants/{exhibitor}', [AdminSocialPublicationController::class, 'show'])->whereNumber('exhibitor')->name('social-publications.show');
     Route::get('/fiches-catalogue', [ExhibitorCatalogController::class, 'index'])->name('catalog.index');
     Route::get('/fiches-catalogue/export.xlsx', [ExhibitorCatalogController::class, 'export'])->name('catalog.export');
     Route::get('/fiches-catalogue/logos.zip', [ExhibitorCatalogController::class, 'logosZip'])->name('catalog.logos.zip');
@@ -256,6 +262,9 @@ Route::get('/admin/badges/verify/{token}', [BadgeController::class, 'verify'])
 
 
 Route::middleware(['auth', 'role:commercial'])->group(function (): void {
+    Route::get('/commercial/publications-exposants', [CommercialSocialPublicationController::class, 'index'])->name('commercial.social-publications.index');
+    Route::get('/commercial/publications-exposants/{exhibitor}/logo', [CommercialSocialPublicationController::class, 'logo'])->whereNumber('exhibitor')->name('commercial.social-publications.logo');
+    Route::get('/commercial/publications-exposants/{exhibitor}', [CommercialSocialPublicationController::class, 'show'])->whereNumber('exhibitor')->name('commercial.social-publications.show');
     Route::get('/commercial/fiches-catalogue', [CommercialCatalogController::class, 'index'])->name('commercial.catalog.index');
     Route::get('/commercial/fiches-catalogue/{exhibitor}/logo', [CommercialCatalogController::class, 'logo'])->whereNumber('exhibitor')->name('commercial.catalog.logo');
     Route::get('/commercial/fiches-catalogue/{exhibitor}', [CommercialCatalogController::class, 'show'])->whereNumber('exhibitor')->name('commercial.catalog.show');
@@ -496,6 +505,9 @@ Route::middleware(['auth', 'role:responsable_technique'])
     });
 
 Route::middleware(['auth', 'role:exposant'])->group(function (): void {
+    Route::get('/exposant/publication-reseaux', [ExhibitorSocialPublicationController::class, 'edit'])->name('exhibitor.social-publication.edit');
+    Route::put('/exposant/publication-reseaux', [ExhibitorSocialPublicationController::class, 'update'])->middleware('throttle:20,1')->name('exhibitor.social-publication.update');
+    Route::get('/exposant/publication-reseaux/logo', [ExhibitorSocialPublicationController::class, 'logo'])->name('exhibitor.social-publication.logo');
     Route::get('/exposant/fiche-catalogue', [ExhibitorCatalogProfileController::class, 'edit'])->name('exhibitor.catalog-profile.edit');
     Route::put('/exposant/fiche-catalogue', [ExhibitorCatalogProfileController::class, 'update'])->name('exhibitor.catalog-profile.update');
     Route::get('/exposant/fiche-catalogue/logo', [ExhibitorCatalogProfileController::class, 'logo'])->name('exhibitor.catalog-profile.logo');

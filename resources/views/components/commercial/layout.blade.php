@@ -28,6 +28,12 @@
             'active' => request()->routeIs('commercial.catalog.*'),
         ],
         [
+            'label' => 'Publications exposants',
+            'icon' => 'layers',
+            'route' => 'commercial.social-publications.index',
+            'active' => request()->routeIs('commercial.social-publications.*'),
+        ],
+        [
             'label' => 'Badges',
             'icon' => 'badge',
             'route' => 'commercial.badges.index',

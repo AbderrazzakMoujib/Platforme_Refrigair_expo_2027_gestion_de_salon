@@ -34,6 +34,12 @@
             'active' => request()->routeIs('exhibitor.catalog-profile.*'),
         ],
         [
+            'label' => 'Ma publication sur les réseaux sociaux',
+            'icon' => 'layers',
+            'url' => route('exhibitor.social-publication.edit'),
+            'active' => request()->routeIs('exhibitor.social-publication.*'),
+        ],
+        [
             'label' => 'Plan du Salon',
             'icon' => 'map',
             'url' => route('exhibitor.salon-plan.index'),

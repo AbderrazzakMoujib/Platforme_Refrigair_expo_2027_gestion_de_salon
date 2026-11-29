@@ -51,6 +51,12 @@
                     'route' => 'admin.catalog.index',
                     'active' => request()->routeIs('admin.catalog.*'),
                 ],
+                [
+                    'label' => 'Publications exposants',
+                    'icon' => 'layers',
+                    'route' => 'admin.social-publications.index',
+                    'active' => request()->routeIs('admin.social-publications.*'),
+                ],
             ],
         ],
         [
