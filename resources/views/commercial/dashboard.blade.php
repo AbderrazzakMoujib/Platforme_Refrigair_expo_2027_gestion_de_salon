@@ -353,7 +353,7 @@
 
                                 @php
                                     $catalogStatus =
-                                        $exhibitor->catalogProfile?->status
+                                        $exhibitor->catalogProfile?->computed_status
                                         ?? 'empty';
 
                                     $catalogTone =

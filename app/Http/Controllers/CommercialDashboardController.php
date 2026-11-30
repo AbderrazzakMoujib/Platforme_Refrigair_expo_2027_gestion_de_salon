@@ -15,14 +15,19 @@ use Illuminate\View\View;
 class CommercialDashboardController extends Controller
 {
     public const STATUS_COMPLETE = 'complete';
+
     public const STATUS_PARTIAL = 'partial';
+
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_NO_QUOTA = 'no_quota';
 
     public const TREND_PERIODS = [7, 30, 90];
 
     private const DEFAULT_TREND_DAYS = 30;
+
     private const RECENT_LIMIT = 5;
+
     private const FOLLOW_UP_LIMIT = 5;
 
     public function __invoke(Request $request): View
@@ -79,10 +84,9 @@ class CommercialDashboardController extends Controller
 
         $newExhibitorsThisMonth = $exhibitors
             ->filter(
-                fn (Exhibitor $exhibitor): bool =>
-                    (bool) $exhibitor->created_at?->gte(
-                        now()->startOfMonth()
-                    )
+                fn (Exhibitor $exhibitor): bool => (bool) $exhibitor->created_at?->gte(
+                    now()->startOfMonth()
+                )
             )
             ->count();
 
@@ -94,15 +98,14 @@ class CommercialDashboardController extends Controller
 
         $catalogCompleted = $exhibitors
             ->filter(
-                fn (Exhibitor $exhibitor) =>
-                    $exhibitor->catalogProfile?->status === 'completed'
+                fn (Exhibitor $exhibitor) => $exhibitor->catalogProfile?->is_complete
             )
             ->count();
 
         $catalogDraft = $exhibitors
             ->filter(
-                fn (Exhibitor $exhibitor) =>
-                    $exhibitor->catalogProfile?->status === 'draft'
+                fn (Exhibitor $exhibitor) => $exhibitor->catalogProfile !== null
+                    && ! $exhibitor->catalogProfile->is_complete
             )
             ->count();
 
@@ -179,8 +182,7 @@ class CommercialDashboardController extends Controller
         $equipmentQuery = fn () => EquipmentRequest::query()
             ->whereHas(
                 'exhibitor',
-                fn (Builder $query) =>
-                    $query->where('commercial_id', $commercial->id)
+                fn (Builder $query) => $query->where('commercial_id', $commercial->id)
             );
 
         $equipmentCounts = $equipmentQuery()
@@ -218,8 +220,7 @@ class CommercialDashboardController extends Controller
             ->where('commercial_id', $commercial->id)
             ->whereHas(
                 'exhibitor',
-                fn ($query) =>
-                    $query->where('commercial_id', $commercial->id)
+                fn ($query) => $query->where('commercial_id', $commercial->id)
             );
 
         $ticketStatusCounts = $tickets()
@@ -279,8 +280,7 @@ class CommercialDashboardController extends Controller
 
         $followUpExhibitors = $this->latestFirst(
             $exhibitors->filter(
-                fn (Exhibitor $exhibitor): bool =>
-                    $exhibitor->badge_status === self::STATUS_PENDING
+                fn (Exhibitor $exhibitor): bool => $exhibitor->badge_status === self::STATUS_PENDING
                     || $exhibitor->access_status !== 'active'
             )
         )->take(self::FOLLOW_UP_LIMIT)->values();
@@ -296,7 +296,7 @@ class CommercialDashboardController extends Controller
         foreach ($exhibitors as $exhibitor) {
             $profile = $exhibitor->catalogProfile;
 
-            if ($profile?->status !== 'completed') {
+            if (! $profile?->is_complete) {
                 continue;
             }
 
@@ -372,8 +372,7 @@ class CommercialDashboardController extends Controller
             'ticketTrend' => $ticketTrend,
             'trendDays' => $trendDays,
             'trendPeriods' => self::TREND_PERIODS,
-            'unreadNotificationsCount' =>
-                $commercial->unreadNotifications()->count(),
+            'unreadNotificationsCount' => $commercial->unreadNotifications()->count(),
 
             // Nouveau suivi Catalogue.
             'catalogCompleted' => $catalogCompleted,
@@ -407,8 +406,7 @@ class CommercialDashboardController extends Controller
             ->where('created_at', '>=', $start)
             ->pluck('created_at')
             ->countBy(
-                fn ($createdAt) =>
-                    Carbon::parse($createdAt)->toDateString()
+                fn ($createdAt) => Carbon::parse($createdAt)->toDateString()
             );
 
         return collect(range(0, $days - 1))
@@ -431,15 +429,12 @@ class CommercialDashboardController extends Controller
     private function badgeStatus(Exhibitor $exhibitor): string
     {
         return match (true) {
-            $exhibitor->authorized_badges <= 0 =>
-                self::STATUS_NO_QUOTA,
+            $exhibitor->authorized_badges <= 0 => self::STATUS_NO_QUOTA,
 
-            $exhibitor->badges_count === 0 =>
-                self::STATUS_PENDING,
+            $exhibitor->badges_count === 0 => self::STATUS_PENDING,
 
             $exhibitor->badges_count >=
-                $exhibitor->authorized_badges =>
-                self::STATUS_COMPLETE,
+                $exhibitor->authorized_badges => self::STATUS_COMPLETE,
 
             default => self::STATUS_PARTIAL,
         };
@@ -480,8 +475,7 @@ class CommercialDashboardController extends Controller
             ->filter()
             ->take(2)
             ->map(
-                fn (string $part) =>
-                    mb_strtoupper(mb_substr($part, 0, 1))
+                fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1))
             )
             ->implode('') ?: 'C';
     }

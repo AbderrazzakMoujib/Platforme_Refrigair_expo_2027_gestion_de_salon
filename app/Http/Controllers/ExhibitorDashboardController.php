@@ -79,7 +79,7 @@ class ExhibitorDashboardController extends Controller
 
             $profile = $exhibitor->catalogProfile;
 
-            $catalogStatus = $profile?->status ?? 'empty';
+            $catalogStatus = $profile?->computed_status ?? 'empty';
 
             $catalogCompleted = $catalogStatus === 'completed';
 

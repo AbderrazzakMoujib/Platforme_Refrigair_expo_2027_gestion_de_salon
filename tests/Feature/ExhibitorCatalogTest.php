@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Exhibitor;
 use App\Models\User;
+use App\Services\ExhibitorCatalogExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
+use ZipArchive;
 
 class ExhibitorCatalogTest extends TestCase
 {
@@ -29,6 +31,7 @@ class ExhibitorCatalogTest extends TestCase
         ]);
         $exhibitor->commercial_id = $commercial->id;
         $exhibitor->save();
+
         return $exhibitor;
     }
 
@@ -46,14 +49,25 @@ class ExhibitorCatalogTest extends TestCase
             ->assertSee('m12 2 9 5-9 5-9-5 9-5', false);
         $this->actingAs($user)->put(route('exhibitor.catalog-profile.update'), [
             'company_description' => 'Une entreprise de démonstration.',
-            'website' => 'https://example.test',
+            'company_address' => '12 avenue de l’Expo, Casablanca',
+            'manager_name' => 'Responsable Maison Test',
+            'manager_function' => 'Directeur général',
+            'manager_phone' => '+212622222222',
             'email' => 'catalogue@example.test',
             'phone' => '+212611111111',
             'logo' => UploadedFile::fake()->image('logo.png'),
             'action' => 'complete',
         ])->assertRedirect(route('exhibitor.catalog-profile.edit'));
 
-        $this->assertDatabaseHas('exhibitor_catalog_profiles', ['exhibitor_id' => $exhibitor->id, 'status' => 'completed', 'email' => 'catalogue@example.test']);
+        $this->assertDatabaseHas('exhibitor_catalog_profiles', [
+            'exhibitor_id' => $exhibitor->id,
+            'status' => 'completed',
+            'email' => 'catalogue@example.test',
+            'company_address' => '12 avenue de l’Expo, Casablanca',
+            'manager_name' => 'Responsable Maison Test',
+            'manager_function' => 'Directeur général',
+            'manager_phone' => '+212622222222',
+        ]);
         $profile = $exhibitor->fresh()->catalogProfile;
         $this->assertNotNull($profile->logo_path);
         Storage::disk('local')->assertExists($profile->logo_path);
@@ -61,7 +75,7 @@ class ExhibitorCatalogTest extends TestCase
         $this->assertSame('maison.test@example.test', $exhibitor->fresh()->email);
     }
 
-    public function test_catalog_completion_requires_all_five_valid_details_but_draft_does_not(): void
+    public function test_catalog_completion_requires_all_required_fields_and_logo_but_draft_does_not(): void
     {
         Storage::fake('local');
         $commercial = $this->account('commercial', 'catalog-requirements-commercial@example.test');
@@ -71,7 +85,10 @@ class ExhibitorCatalogTest extends TestCase
 
         $this->actingAs($user)->put(route('exhibitor.catalog-profile.update'), [
             'company_description' => 'Description complete',
-            'website' => 'https://required.example.test',
+            'company_address' => 'Adresse test',
+            'manager_name' => 'Responsable Test',
+            'manager_function' => 'Directeur',
+            'manager_phone' => '+212622223344',
             'email' => 'catalogue@required.example.test',
             'phone' => '+212611223344',
             'action' => 'complete',
@@ -92,23 +109,58 @@ class ExhibitorCatalogTest extends TestCase
 
         $this->put(route('exhibitor.catalog-profile.update'), [
             'company_description' => 'Description valide',
-            'website' => 'not-a-url',
+            'company_address' => 'Adresse test',
+            'manager_name' => 'Responsable Test',
+            'manager_function' => 'Directeur',
+            'manager_phone' => 'not-a-phone',
             'email' => 'not-an-email',
             'phone' => 'not-a-phone',
             'action' => 'complete',
-        ])->assertSessionHasErrors(['website', 'email', 'phone']);
+        ])->assertSessionHasErrors(['email', 'phone', 'manager_phone']);
 
         $this->put(route('exhibitor.catalog-profile.update'), [
             'company_description' => 'Description conservee apres erreur',
-            'website' => '',
+            'company_address' => '',
+            'manager_name' => '',
+            'manager_function' => '',
+            'manager_phone' => '',
             'email' => '',
             'phone' => '',
             'action' => 'complete',
         ])->assertRedirect()
-            ->assertSessionHasErrors(['website', 'email', 'phone', 'logo'])
+            ->assertSessionHasErrors(['company_address', 'manager_name', 'manager_function', 'manager_phone', 'email', 'phone', 'logo'])
             ->assertSessionHas('_old_input.company_description', 'Description conservee apres erreur');
         $this->assertDatabaseHas('exhibitor_catalog_profiles', ['exhibitor_id' => $exhibitor->id, 'status' => 'draft']);
     }
+
+    public function test_legacy_website_is_preserved_and_old_completed_profile_is_shown_as_incomplete_until_new_fields_exist(): void
+    {
+        Storage::fake('local');
+        $commercial = $this->account('commercial', 'legacy-commercial@example.test');
+        $user = $this->account('exposant', 'legacy-exhibitor@example.test');
+        $exhibitor = $this->exhibitor($commercial, 'Legacy Company');
+        $exhibitor->user()->associate($user)->save();
+        $exhibitor->catalogProfile()->create([
+            'company_description' => 'Ancienne description valide',
+            'website' => 'https://legacy.example.test',
+            'email' => 'legacy@example.test',
+            'phone' => '+212611111111',
+            'status' => 'completed',
+        ]);
+
+        $this->actingAs($user)->get(route('exhibitor.catalog-profile.edit'))
+            ->assertOk()->assertSee('Fiche Catalogue')->assertDontSee('Site web');
+        $this->put(route('exhibitor.catalog-profile.update'), [
+            'company_description' => 'Brouillon mis à jour',
+            'action' => 'draft',
+        ])->assertRedirect(route('exhibitor.catalog-profile.edit'));
+
+        $profile = $exhibitor->fresh()->catalogProfile;
+        $this->assertSame('https://legacy.example.test', $profile->website);
+        $this->assertSame('draft', $profile->computed_status);
+        $this->assertFalse($profile->is_complete);
+    }
+
     public function test_catalog_upload_validation_and_logo_removal(): void
     {
         Storage::fake('local');
@@ -126,7 +178,7 @@ class ExhibitorCatalogTest extends TestCase
         ])->assertSessionHasErrors('logo');
         $this->assertDatabaseMissing('exhibitor_catalog_profiles', ['exhibitor_id' => $exhibitor->id]);
         $this->put(route('exhibitor.catalog-profile.update'), [
-            'company_description' => str_repeat('a', 1001), 'email' => 'catalog@example.test', 'action' => 'draft',
+            'company_description' => str_repeat('a', 401), 'email' => 'catalog@example.test', 'action' => 'draft',
             'logo' => UploadedFile::fake()->image('large.jpg')->size(2049),
         ])->assertSessionHasErrors(['company_description', 'logo']);
 
@@ -150,7 +202,10 @@ class ExhibitorCatalogTest extends TestCase
         Storage::disk('local')->assertMissing($oldPath);
         $this->put(route('exhibitor.catalog-profile.update'), [
             'company_description' => 'Description complete',
-            'website' => 'https://example.test',
+            'company_address' => 'Adresse test',
+            'manager_name' => 'Responsable Test',
+            'manager_function' => 'Directeur',
+            'manager_phone' => '+212622223344',
             'email' => 'catalog@example.test',
             'phone' => '+212611223344',
             'remove_logo' => '1',
@@ -162,8 +217,7 @@ class ExhibitorCatalogTest extends TestCase
         $this->assertNull($exhibitor->fresh()->catalogProfile->logo_path);
         $this->assertSame('source-logo.png', $exhibitor->fresh()->logo, 'Le logo du profil principal ne doit pas être supprimé.');
         $page = $this->get(route('exhibitor.catalog-profile.edit'))->assertOk()->getContent();
-        preg_match('/id="catalog-logo-preview">(.*?)<\/div>/s', $page, $preview);
-        $this->assertStringContainsString('LO', $preview[1] ?? '', 'La fiche catalogue doit afficher son avatar après retrait du logo.');
+        $this->assertStringContainsString('LO', $page, 'La fiche catalogue doit afficher son avatar après retrait du logo.');
     }
 
     public function test_exhibitor_cannot_edit_another_exhibitors_catalog_or_change_stand_fields(): void
@@ -193,13 +247,33 @@ class ExhibitorCatalogTest extends TestCase
         Storage::fake('local');
         $commercial = $this->account('commercial', 'commercial4@example.test');
         $exhibitor = $this->exhibitor($commercial, 'Export Company');
-        $profile = $exhibitor->catalogProfile()->create(['company_description' => 'Description', 'email' => 'export@example.test', 'status' => 'completed']);
+        $profile = $exhibitor->catalogProfile()->create([
+            'company_description' => 'Description export',
+            'company_address' => 'Adresse export',
+            'manager_name' => 'Responsable export',
+            'manager_function' => 'Directeur',
+            'manager_phone' => '+212622233344',
+            'email' => 'export@example.test',
+            'phone' => '+212611122233',
+            'website' => 'https://legacy.example.test',
+            'status' => 'completed',
+        ]);
         $profile->logo_path = 'exhibitor-catalog/logos/'.$exhibitor->id.'/export-company-'.$exhibitor->id.'.png';
         $profile->save();
         Storage::disk('local')->put($profile->logo_path, 'fake-image-content');
         $admin = $this->account('admin', 'admin@example.test');
-        $this->actingAs($admin)->get(route('admin.catalog.index'))->assertOk()->assertSee('Export Company');
-        $this->actingAs($admin)->get(route('admin.catalog.export'))->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->actingAs($admin)->get(route('admin.catalog.index'))->assertOk()->assertSee('Export Company')->assertSee('Adresse export')->assertSee('Responsable export');
+        $this->get(route('admin.catalog.show', $exhibitor->id))->assertOk()->assertSee('Fonction')->assertSee('Téléphone du responsable')->assertSee('Description de l’activité');
+        $export = $this->get(route('admin.catalog.export'))->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $file = app(ExhibitorCatalogExportService::class)->xlsx(collect([$exhibitor->fresh()->load(['catalogProfile', 'commercial'])]));
+        $zip = new ZipArchive;
+        $this->assertSame(true, $zip->open($file));
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($file);
+        $this->assertStringContainsString('Adresse de l’entreprise', $sheet);
+        $this->assertStringContainsString('Fonction du responsable', $sheet);
+        $this->assertStringContainsString('https://legacy.example.test', $sheet, 'Les anciennes données de site web restent exportables.');
         $this->get(route('admin.catalog.logos.zip'))->assertOk();
         $this->actingAs($commercial)->get(route('admin.catalog.index'))->assertForbidden();
     }

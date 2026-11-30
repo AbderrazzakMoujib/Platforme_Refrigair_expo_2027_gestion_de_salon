@@ -35,7 +35,7 @@
         ],
         [
             'label' => 'Ma publication sur les réseaux sociaux',
-            'icon' => 'layers',
+            'icon' => 'megaphone',
             'url' => route('exhibitor.social-publication.edit'),
             'active' => request()->routeIs('exhibitor.social-publication.*'),
         ],
@@ -184,6 +184,14 @@
             '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>',
             '<path d="M10 21h4"/>',
         ],
+        
+'megaphone' => [
+    '<path d="m3 11 18-5v12L3 14v-3Z"/>',
+    '<path d="M3 11v3"/>',
+    '<path d="m7 15 2 6h4l-2-5"/>',
+    '<path d="M21 9a3 3 0 0 1 0 6"/>',
+],
+
     ];
 @endphp
 

@@ -40,11 +40,11 @@ class AdminDashboardController extends Controller
 
         // Statistiques catalogue
         $catalogCompleted = ExhibitorCatalogProfile::query()
-            ->where('status', 'completed')
+            ->complete()
             ->count();
 
         $catalogDraft = ExhibitorCatalogProfile::query()
-            ->where('status', 'draft')
+            ->incomplete()
             ->count();
 
         $catalogEmpty = max(
@@ -81,39 +81,35 @@ class AdminDashboardController extends Controller
             )
             : 0;
 
-$remainingBadges = max(
-    0,
-    $totalAuthorizedBadges - $totalRegisteredBadges
-);
+        $remainingBadges = max(
+            0,
+            $totalAuthorizedBadges - $totalRegisteredBadges
+        );
 
-$completedExhibitors = Exhibitor::query()
-    ->where('authorized_badges', '>', 0)
-    ->withCount('badges')
-    ->get()
-    ->filter(fn ($exhibitor) =>
-        $exhibitor->badges_count >= $exhibitor->authorized_badges
-    )
-    ->count();
+        $completedExhibitors = Exhibitor::query()
+            ->where('authorized_badges', '>', 0)
+            ->withCount('badges')
+            ->get()
+            ->filter(fn ($exhibitor) => $exhibitor->badges_count >= $exhibitor->authorized_badges
+            )
+            ->count();
 
-$partialExhibitors = Exhibitor::query()
-    ->where('authorized_badges', '>', 0)
-    ->withCount('badges')
-    ->get()
-    ->filter(fn ($exhibitor) =>
-        $exhibitor->badges_count > 0
-        && $exhibitor->badges_count < $exhibitor->authorized_badges
-    )
-    ->count();
+        $partialExhibitors = Exhibitor::query()
+            ->where('authorized_badges', '>', 0)
+            ->withCount('badges')
+            ->get()
+            ->filter(fn ($exhibitor) => $exhibitor->badges_count > 0
+                && $exhibitor->badges_count < $exhibitor->authorized_badges
+            )
+            ->count();
 
-$pendingExhibitors = Exhibitor::query()
-    ->where('authorized_badges', '>', 0)
-    ->withCount('badges')
-    ->get()
-    ->filter(fn ($exhibitor) =>
-        $exhibitor->badges_count === 0
-    )
-    ->count();
-
+        $pendingExhibitors = Exhibitor::query()
+            ->where('authorized_badges', '>', 0)
+            ->withCount('badges')
+            ->get()
+            ->filter(fn ($exhibitor) => $exhibitor->badges_count === 0
+            )
+            ->count();
 
         // Demandes d'équipements
         $requestCounts = EquipmentRequest::query()
@@ -151,8 +147,7 @@ $pendingExhibitors = Exhibitor::query()
                 $completed = (clone $base)
                     ->whereHas(
                         'catalogProfile',
-                        fn ($query) =>
-                            $query->where('status', 'completed')
+                        fn ($query) => $query->complete()
                     )
                     ->count();
 
@@ -210,7 +205,7 @@ $pendingExhibitors = Exhibitor::query()
         // informations réelles, sans données fictives.
         $recentCatalog = ExhibitorCatalogProfile::query()
             ->with('exhibitor:id,company_name')
-            ->where('status', 'completed')
+            ->complete()
             ->latest('updated_at')
             ->limit(4)
             ->get();
@@ -256,11 +251,11 @@ $pendingExhibitors = Exhibitor::query()
             ->take(5)
             ->values();
 
-            $recentExhibitors = Exhibitor::query()
-    ->with('commercial:id,name')
-    ->latest()
-    ->limit(5)
-    ->get();
+        $recentExhibitors = Exhibitor::query()
+            ->with('commercial:id,name')
+            ->latest()
+            ->limit(5)
+            ->get();
 
         return view('admin.dashboard', compact(
             'admin',
@@ -290,9 +285,9 @@ $pendingExhibitors = Exhibitor::query()
             'nextSalon',
             'remainingBadges',
             'recentExhibitors',
-'completedExhibitors',
-'partialExhibitors',
-'pendingExhibitors',
+            'completedExhibitors',
+            'partialExhibitors',
+            'pendingExhibitors',
             'activities'
         ));
     }
