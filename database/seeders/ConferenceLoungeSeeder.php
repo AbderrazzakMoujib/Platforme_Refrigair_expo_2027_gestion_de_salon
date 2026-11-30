@@ -38,7 +38,8 @@ class ConferenceLoungeSeeder extends Seeder
                     'date' => $definition['date'],
                     'start_time' => $definition['start_time'],
                     'end_time' => $definition['end_time'],
-                    'price_excl_tax' => $definition['price_excl_tax'],
+                    // Tarif en vigueur de l'espace (il a pu être modifié par le Responsable Conférences).
+                    'price_excl_tax' => $spaces[$definition['type']]->currentPrice(),
                     'status' => SlotStatus::Available,
                 ]
             );

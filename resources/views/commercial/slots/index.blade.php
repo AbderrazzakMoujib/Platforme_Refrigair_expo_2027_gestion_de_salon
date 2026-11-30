@@ -107,7 +107,7 @@
                                     @foreach ($spaces as $space)
                                         <th class="p-3 font-extrabold text-[#0F2347] {{ $space->type->value === 'conference' ? 'bg-blue-50' : 'bg-emerald-50' }}">
                                             <span class="flex items-center gap-2"><img src="{{ $icon($space->type->value === 'conference' ? 'users' : 'layers') }}" class="size-5" alt="">{{ $space->type->label() }}</span>
-                                            <span class="mt-1 block font-medium text-slate-500">{{ $space->type->value === 'conference' ? '1 h · 1 500 € HT' : '2 h · 1 000 € HT' }}</span>
+                                            <span class="mt-1 block font-medium text-slate-500">{{ ($space->type->value === 'conference' ? '1 h · ' : '2 h · ').$money($space->currentPrice()).' HT' }}</span>
                                         </th>
                                     @endforeach
                                 </tr></thead>

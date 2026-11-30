@@ -30,10 +30,8 @@
     $selectedType = old('type', 'conference');
     $selectedSlot = (int) old('first_choice_slot_id', 0);
     $selectedSecondSlot = (int) old('second_choice_slot_id', 0);
-    $prices = [
-        'conference' => 1500,
-        'lounge' => 1000,
-    ];
+    // Tarifs en vigueur, modifiables par le Responsable Conférences.
+    $prices = \App\Models\Space::currentPrices();
     $spaces = [
         'conference' => 'Salle de conférence',
         'lounge' => 'Lounge des Technologies',

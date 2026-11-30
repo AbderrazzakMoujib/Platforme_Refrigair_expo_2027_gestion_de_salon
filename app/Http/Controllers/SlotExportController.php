@@ -33,7 +33,7 @@ class SlotExportController extends Controller
             'days' => $this->visibleSlots($request, $exhibitorId)
                 ->groupBy(fn (Slot $slot) => $slot->date->toDateString()),
             'spaces' => Space::query()->orderBy('id')->get(),
-            'rules' => SlotCatalog::rules($locale),
+            'rules' => SlotCatalog::rules($locale, Space::currentPrices()),
             'generatedAt' => now(),
             'printable' => false,
             'logoDataUri' => $this->logoDataUri(),

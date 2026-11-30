@@ -10,6 +10,7 @@ use App\Models\Exhibitor;
 use App\Models\Slot;
 use App\Models\SlotRequest;
 use App\Models\SlotRequestDecision;
+use App\Models\Space;
 use App\Models\User;
 use App\Notifications\SlotConfirmedNotification;
 use App\Notifications\SlotRequestRejectedNotification;
@@ -146,12 +147,44 @@ class SlotService
         });
     }
 
-    /** Met à jour les informations métier d'une réservation créée par le responsable, sans déplacer le créneau. */
+    /**
+     * Change le tarif HT d'un espace.
+     *
+     * Le nouveau tarif s'applique à l'espace et à ses créneaux encore disponibles ;
+     * les créneaux en option, réservés ou payés gardent le prix convenu.
+     *
+     * @return int nombre de créneaux disponibles mis au nouveau tarif
+     */
+    public function updateSpacePrice(Space $space, float $price, User $manager): int
+    {
+        Gate::forUser($manager)->authorize('updatePrice', Slot::class);
+
+        return DB::transaction(function () use ($space, $price, $manager): int {
+            $locked = Space::query()->lockForUpdate()->findOrFail($space->id);
+
+            $locked->update([
+                'price_excl_tax' => $price,
+                'price_updated_by' => $manager->id,
+                'price_updated_at' => now(),
+            ]);
+
+            return Slot::query()
+                ->where('space_id', $locked->id)
+                ->where('status', SlotStatus::Available->value)
+                ->update(['price_excl_tax' => $price, 'updated_at' => now()]);
+        });
+    }
+
+    /**
+     * Met à jour les informations métier d'une réservation gérée par le responsable,
+     * sans déplacer le créneau : réservation manuelle, ou réservation déjà validée
+     * (demande acceptée), qui reste modifiable après validation.
+     */
     public function updateManualReservation(Slot $slot, array $data, User $manager): Slot
     {
         return DB::transaction(function () use ($slot, $data, $manager): Slot {
             $locked = Slot::query()->lockForUpdate()->findOrFail($slot->id);
-            Gate::forUser($manager)->authorize('manageManualReservation', $locked);
+            Gate::forUser($manager)->authorize('editReservation', $locked);
 
             $changes = [
                 'contact_name' => $data['contact_name'] ?? null,
@@ -169,6 +202,21 @@ class SlotService
             }
 
             $locked->update($changes);
+
+            // Réservation validée : la demande d'origine reste cohérente avec le créneau
+            // (titre / résumé / intervenants affichés à l'exposant et dans le suivi).
+            $sync = array_filter([
+                'title' => $changes['title'],
+                'summary' => $changes['summary'],
+                'speakers' => $changes['speakers'],
+            ], fn ($value) => filled($value));
+
+            if ($sync !== []) {
+                SlotRequest::query()
+                    ->where('assigned_slot_id', $locked->id)
+                    ->where('status', SlotRequestStatus::Accepted->value)
+                    ->update($sync + ['updated_at' => now()]);
+            }
 
             return $locked->fresh(['space', 'exhibitor']);
         });

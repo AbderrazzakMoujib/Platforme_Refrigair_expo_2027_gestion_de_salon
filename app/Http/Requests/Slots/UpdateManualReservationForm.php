@@ -14,7 +14,8 @@ class UpdateManualReservationForm extends FormRequest
     {
         $slot = $this->route('slot');
 
-        return $slot instanceof Slot && ($this->user()?->can('manageManualReservation', $slot) ?? false);
+        // Réservation manuelle ou réservation validée : toutes deux restent modifiables.
+        return $slot instanceof Slot && ($this->user()?->can('editReservation', $slot) ?? false);
     }
 
     public function rules(): array

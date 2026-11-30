@@ -415,6 +415,7 @@ Route::middleware(['auth', 'role:responsable_conferences'])->prefix('responsable
         ->middleware('throttle:20,1')->name('reservations.store');
     Route::put('/planning/reservations/{slot}', [ResponsableConferenceController::class, 'updateReservation'])->whereNumber('slot')->name('reservations.update');
     Route::delete('/planning/reservations/{slot}', [ResponsableConferenceController::class, 'destroyReservation'])->whereNumber('slot')->name('reservations.destroy');
+    Route::put('/planning/tarifs/{space}', [ResponsableConferenceController::class, 'updatePrice'])->whereNumber('space')->middleware('throttle:20,1')->name('tariffs.update');
     Route::get('/demandes', [ResponsableConferenceController::class, 'requests'])->name('requests.index');
     Route::get('/reservations-confirmees', [ResponsableConferenceController::class, 'confirmed'])->name('confirmed');
     Route::patch('/demandes/{slotRequest}/accepter', [ResponsableConferenceController::class, 'accept'])->whereNumber('slotRequest')->name('requests.accept');
