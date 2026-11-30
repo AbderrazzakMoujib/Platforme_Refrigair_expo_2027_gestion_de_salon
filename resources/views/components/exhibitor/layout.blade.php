@@ -248,6 +248,30 @@
             user-select: none;
         }
 
+        .exhibitor-brand-area {
+            position: relative;
+            z-index: 10;
+            flex: 0 0 214px;
+            height: 214px;
+            padding: 0 16px;
+        }
+
+        .exhibitor-brand-link {
+            display: flex;
+            height: 100%;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 110px 8px 0;
+        }
+
+        .exhibitor-brand-logo {
+            display: block;
+            width: 100%;
+            max-width: 260px;
+            max-height: 72px;
+            object-fit: contain;
+        }
+
         /* Navigation links */
         .exhibitor-nav-link {
             transition:
@@ -311,17 +335,17 @@
 
         {{-- LOGO --}}
 
-        <div class="relative z-10 shrink-0 px-4 pb-4 pt-6">
+        <div class="exhibitor-brand-area">
 
             <a
                 href="{{ route('exposant.index') }}"
-                class="flex min-h-20 items-center justify-center rounded-xl px-2"
+                class="exhibitor-brand-link rounded-xl"
                 aria-label="Refrigair Expo 2027"
             >
                 <img
                     src="{{ $eventLogo }}"
                     alt="Refrigair Expo 2027"
-                    class="max-h-16 w-full max-w-[230px] object-contain"
+                    class="exhibitor-brand-logo"
                 >
             </a>
 
