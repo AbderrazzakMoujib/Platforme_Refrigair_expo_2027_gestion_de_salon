@@ -1047,7 +1047,7 @@
         }
         renderSlots();
     });
-    *// Filter requests by status.*
+    // Filter requests by status.
     filterButtons.forEach(button => {
         button.addEventListener('click', () => {
             filterButtons.forEach(el => {
@@ -1064,7 +1064,7 @@
             });
         });
     });
-    *// Maximum 5 summary lines.*
+    // Maximum 5 summary lines.
     const summary = document.getElementById('request-summary');
     const counter = root.querySelector('[data-lines-count]');
     const updateLines = () => {
