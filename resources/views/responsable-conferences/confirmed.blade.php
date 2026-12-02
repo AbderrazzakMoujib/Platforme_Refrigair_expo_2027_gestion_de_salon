@@ -71,8 +71,8 @@
                 </h1>
 
                 <p class="mt-2 text-sm text-slate-500">
-                    Liste des réservations validées et attribuées
-                    aux créneaux du salon REFRIGAIR EXPO 2027.
+                    Tous les créneaux attribués du salon REFRIGAIR EXPO 2027 :
+                    demandes d’exposants acceptées (#RC) et réservations faites directement dans le planning (#RD).
                 </p>
             </div>
         </div>
@@ -332,7 +332,8 @@
 
                             $typeLabel = $isLounge ? 'Lounge' : 'Conférence';
 
-                            $detailsId = 'confirmed-details-'.$confirmation->id;
+                            $detailsId = 'confirmed-details-'.$confirmation->key;
+                            $isDirect = $confirmation->source === 'direct';
                         @endphp
 
                         <tr class="transition hover:bg-blue-50/30">
@@ -343,8 +344,16 @@
 
                                 <span class="whitespace-nowrap rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-extrabold text-[#0F2347]">
 
-                                    #RC-{{ str_pad((string) $confirmation->id, 4, '0', STR_PAD_LEFT) }}
+                                    {{ $confirmation->reference }}
 
+                                </span>
+
+                                <span @class([
+                                    'mt-2 block whitespace-nowrap text-[11px] font-bold',
+                                    'text-emerald-700' => ! $isDirect,
+                                    'text-amber-700' => $isDirect,
+                                ])>
+                                    {{ $confirmation->source_label }}
                                 </span>
                             </td>
 
@@ -498,7 +507,7 @@
                                                 id="{{ $detailsId }}-title"
                                                 class="mt-2 text-xl font-black text-[#0F2347]">
 
-                                                #RC-{{ str_pad((string) $confirmation->id, 4, '0', STR_PAD_LEFT) }}
+                                                {{ $confirmation->reference }}
 
                                             </h2>
                                         </div>
@@ -635,22 +644,41 @@
 
                                         {{-- VALIDATION INFO --}}
 
-                                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                                        @if($isDirect)
+                                            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
 
-                                            <p class="text-sm font-extrabold text-emerald-800">
-                                                Réservation validée
-                                            </p>
+                                                <p class="text-sm font-extrabold text-amber-800">
+                                                    Réservation directe ({{ $slot?->status?->label() }})
+                                                </p>
 
-                                            <p class="mt-2 text-sm text-emerald-700">
-                                                Validée par :
-                                                <strong>{{ $confirmation->processor_name }}</strong>
-                                            </p>
+                                                <p class="mt-2 text-sm text-amber-700">
+                                                    Enregistrée dans le planning, sans demande de l’exposant.
+                                                    Par : <strong>{{ $confirmation->processor_name }}</strong>
+                                                </p>
 
-                                            <p class="mt-1 text-sm text-emerald-700">
-                                                Date :
-                                                {{ $confirmation->processed_at?->format('d/m/Y à H:i') ?? '—' }}
-                                            </p>
-                                        </div>
+                                                <p class="mt-1 text-sm text-amber-700">
+                                                    Dernière mise à jour :
+                                                    {{ $confirmation->processed_at?->format('d/m/Y à H:i') ?? '—' }}
+                                                </p>
+                                            </div>
+                                        @else
+                                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+
+                                                <p class="text-sm font-extrabold text-emerald-800">
+                                                    Réservation validée
+                                                </p>
+
+                                                <p class="mt-2 text-sm text-emerald-700">
+                                                    Validée par :
+                                                    <strong>{{ $confirmation->processor_name }}</strong>
+                                                </p>
+
+                                                <p class="mt-1 text-sm text-emerald-700">
+                                                    Date :
+                                                    {{ $confirmation->processed_at?->format('d/m/Y à H:i') ?? '—' }}
+                                                </p>
+                                            </div>
+                                        @endif
                                     </div>
 
                                     {{-- DIALOG FOOTER --}}

@@ -9,16 +9,18 @@
             ->flatMap(fn ($slots) => collect($slots)))
         ->values();
     $totalCount = $allSlots->count();
-    $freeCount = collect($availableSlots)
-        ->flatMap(fn ($slots) => collect($slots))
-        ->count();
-    $reservedCount = $allSlots
-        ->filter(fn ($slot) => $slot->status->isSold())
-        ->count();
+    $freeSlots = collect($availableSlots)
+        ->flatMap(fn ($slots) => collect($slots));
+    $freeCount = $freeSlots->count();
+    // Réservés + options : Total = Disponibles + Indisponibles.
+    $takenCount = $totalCount - $freeCount;
     $mineIds = $mySlots->pluck('id')
         ->map(fn ($id) => (int) $id)->all();
     $pendingIds = collect($requestedSlotIds)
         ->map(fn ($id) => (int) $id)->all();
+    // Créneaux que l'exposant peut encore demander (libres et pas déjà demandés par lui).
+    $requestableSlots = $freeSlots
+        ->reject(fn ($slot) => in_array((int) $slot->id, $pendingIds, true));
     $days = $allSlots
         ->pluck('date')
         ->filter()
@@ -26,14 +28,42 @@
         ->unique()
         ->sort()
         ->values();
-    $defaultDay = $days->first();
-    $selectedType = old('type', 'conference');
-    $selectedSlot = (int) old('first_choice_slot_id', 0);
+    // Premier jour qui propose un créneau libre (sinon le premier jour du salon).
+    $defaultDay = $requestableSlots
+        ->map(fn ($slot) => $slot->date->toDateString())
+        ->sort()
+        ->first() ?? $days->first();
+    // Dates et durée de chaque espace, lues depuis le planning (rien d'écrit en dur).
+    $spaceInfo = collect($planning)->map(function ($slotsByDay) {
+        $slots = collect($slotsByDay)->flatten(1);
+        $first = $slots->first();
+
+        if (! $first) {
+            return null;
+        }
+
+        $dates = $slots->map(fn ($slot) => $slot->date)->sort()->values();
+        $minutes = (int) round(abs(strtotime((string) $first->end_time) - strtotime((string) $first->start_time)) / 60);
+        $duration = $minutes % 60 === 0
+            ? ($minutes / 60) . ' heure' . ($minutes >= 120 ? 's' : '')
+            : $minutes . ' min';
+        $start = $dates->first();
+        $end = $dates->last();
+        $period = $start->isSameDay($end)
+            ? $start->locale('fr')->isoFormat('D MMMM YYYY')
+            : $start->day . '–' . $end->locale('fr')->isoFormat('D MMMM YYYY');
+
+        return ['duration' => $duration, 'period' => $period];
+    });
+    // « Demander ce créneau » depuis la page Programme : ?slot=ID présélectionne le créneau libre.
+    $linkedSlot = request()->filled('slot')
+        ? $requestableSlots->first(fn ($slot) => (int) $slot->id === (int) request('slot'))
+        : null;
+    $selectedType = old('type', $linkedSlot?->space->type->value ?? 'conference');
+    $selectedSlot = (int) old('first_choice_slot_id', $linkedSlot?->id ?? 0);
     $selectedSecondSlot = (int) old('second_choice_slot_id', 0);
-    $prices = [
-        'conference' => 1500,
-        'lounge' => 1000,
-    ];
+    // Tarifs en vigueur, modifiables par le Responsable Conférences.
+    $prices = \App\Models\Space::currentPrices();
     $spaces = [
         'conference' => 'Salle de conférence',
         'lounge' => 'Lounge des Technologies',
@@ -52,8 +82,8 @@
             'tone' => 'emerald',
         ],
         [
-            'label' => 'Réservés',
-            'value' => $reservedCount,
+            'label' => 'Réservés / en option',
+            'value' => $takenCount,
             'icon' => 'check-circle.svg',
             'tone' => 'blue',
         ],
@@ -105,7 +135,7 @@
             </p>
             <a href="{{ route('exhibitor.slots.export.pdf', 'fr') }}" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
                 <x-admin.icon name="file-pdf" class="size-4" />
-                Programme PDF
+                Mes créneaux (PDF)
             </a>
         </div>
     </header>
@@ -194,7 +224,7 @@
                         {{ $money($prices['conference']) }} / créneau
                     </p>
                     <p class="mt-2 text-xs font-semibold text-slate-600">
-                        1 heure · 3–4 février 2027
+                        {{ $spaceInfo['conference']['duration'] ?? '1 heure' }} · {{ $spaceInfo['conference']['period'] ?? '3–4 février 2027' }}
                     </p>
                 </div>
             </div>
@@ -233,7 +263,7 @@
                         {{ $money($prices['lounge']) }} / créneau
                     </p>
                     <p class="mt-2 text-xs font-semibold text-slate-600">
-                        2 heures · 2–4 février 2027
+                        {{ $spaceInfo['lounge']['duration'] ?? '2 heures' }} · {{ $spaceInfo['lounge']['period'] ?? '2–4 février 2027' }}
                     </p>
                 </div>
             </div>
@@ -316,7 +346,7 @@
                                     </p>
                                     <p class="text-xs text-slate-600">
                                         {{ $money($prices[$type]) }}
-                                        · {{ $type === 'conference' ? '1 heure' : '2 heures' }}
+                                        · {{ $spaceInfo[$type]['duration'] ?? ($type === 'conference' ? '1 heure' : '2 heures') }}
                                     </p>
                                 </div>
                                 <div class="space-y-2 p-3">
@@ -401,7 +431,7 @@
                     aria-pressed="true"
                     class="rounded-lg bg-blue-50 px-3 py-2 text-blue-700 aria-pressed:bg-[#2563EB] aria-pressed:text-white"
                 >
-                    Toutes ({{ $myRequests->count() }})
+                    Toutes ({{ $myRequests->count() + $directSlots->count() }})
                 </button>
                 <button
                     type="button"
@@ -409,7 +439,7 @@
                     aria-pressed="false"
                     class="rounded-lg bg-amber-50 px-3 py-2 text-amber-800 aria-pressed:ring-2 aria-pressed:ring-amber-500"
                 >
-                    En attente ({{ $myRequests->where('status', SlotRequestStatus::Pending)->count() }})
+                    En attente ({{ $myRequests->where('status', SlotRequestStatus::Pending)->count() + $directSlots->where('status', SlotStatus::Option)->count() }})
                 </button>
                 <button
                     type="button"
@@ -417,7 +447,7 @@
                     aria-pressed="false"
                     class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800 aria-pressed:ring-2 aria-pressed:ring-emerald-500"
                 >
-                    Acceptées ({{ $myRequests->where('status', SlotRequestStatus::Accepted)->count() }})
+                    Acceptées ({{ $myRequests->where('status', SlotRequestStatus::Accepted)->count() + $directSlots->filter(fn ($slot) => $slot->status->isSold())->count() }})
                 </button>
                 <button
                     type="button"
@@ -451,6 +481,34 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
+                    {{-- Créneaux attribués directement par l'organisation (sans demande) --}}
+                    @foreach ($directSlots as $directSlot)
+                        <tr data-request-status="{{ $directSlot->status->isSold() ? 'accepted' : 'pending' }}" class="bg-indigo-50/40">
+                            <td class="px-3 py-3 font-bold text-slate-800">
+                                RES-{{ $directSlot->code }}
+                            </td>
+                            <td class="px-3 py-3 text-slate-600">
+                                {{ $directSlot->date->locale('fr')->isoFormat('DD MMM YYYY') }}
+                            </td>
+                            <td class="whitespace-nowrap px-3 py-3 text-slate-600">
+                                {{ $directSlot->time_range }}
+                            </td>
+                            <td class="px-3 py-3 text-slate-600">
+                                {{ $directSlot->space->type->label() }}
+                            </td>
+                            <td class="px-3 py-3 font-medium text-slate-800">
+                                {{ $directSlot->title ?: '—' }}
+                            </td>
+                            <td class="px-3 py-3 text-xs text-slate-600">
+                                Réservé par l'organisation
+                            </td>
+                            <td class="px-3 py-3">
+                                <span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $directSlot->status->pillClasses() }}">
+                                    {{ $directSlot->status->label() }}
+                                </span>
+                            </td>
+                        </tr>
+                    @endforeach
                     @forelse ($myRequests as $item)
                         @php
                             $displaySlot = $item->status === SlotRequestStatus::Accepted
@@ -488,6 +546,21 @@
                                 <span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $item->status->pillClasses() }}">
                                     {{ $item->status->label() }}
                                 </span>
+                                @if ($item->hasPendingCancellation())
+                                    <p class="mt-2 text-xs font-semibold text-amber-700">Annulation demandée</p>
+                                @endif
+                                @if ($item->status === SlotRequestStatus::Pending)
+                                    <form method="POST"
+                                          action="{{ route('exhibitor.slots.request.cancel', $item) }}"
+                                          class="mt-2"
+                                          onsubmit="return confirm('Annuler la demande DEM-{{ str_pad((string) $item->id, 4, '0', STR_PAD_LEFT) }} ? Le Responsable Conférences en sera informé.')">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="text-xs font-bold text-red-700 underline hover:text-red-800">
+                                            Annuler la demande
+                                        </button>
+                                    </form>
+                                @endif
                                 @if (
                                     in_array($item->status, [SlotRequestStatus::Rejected, SlotRequestStatus::Cancelled], true)
                                     && $item->rejection_reason
@@ -499,12 +572,14 @@
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="7"
-                                class="px-3 py-6 text-center text-sm text-slate-500">
-                                Aucune demande pour le moment.
-                            </td>
-                        </tr>
+                        @if ($directSlots->isEmpty())
+                            <tr>
+                                <td colspan="7"
+                                    class="px-3 py-6 text-center text-sm text-slate-500">
+                                    Aucune demande pour le moment.
+                                </td>
+                            </tr>
+                        @endif
                     @endforelse
                 </tbody>
             </table>
@@ -813,7 +888,7 @@
                 {{-- SUBMIT --}}
                 <button
                     type="submit"
-                    @disabled($freeCount < 1)
+                    @disabled($requestableSlots->isEmpty())
                     class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
                 >
                     <img
@@ -824,6 +899,13 @@
                     >
                     Envoyer ma demande
                 </button>
+                @if ($requestableSlots->isEmpty())
+                    <p class="rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
+                        {{ $freeCount > 0
+                            ? 'Vous avez déjà une demande en attente sur tous les créneaux encore libres.'
+                            : 'Tous les créneaux sont réservés pour le moment.' }}
+                    </p>
+                @endif
                 <p class="text-center text-[11px] leading-4 text-slate-400">
                     L'envoi d'une demande ne constitue pas
                     une réservation confirmée.
@@ -855,7 +937,66 @@
                     · {{ $selectedConference->assignedSlot?->time_range }}
                     · {{ $selectedConference->assignedSlot?->space?->type?->label() }}
                 </p>
-            @else
+                @php
+                    $detailsMissing = blank($selectedConference->summary) || blank($selectedConference->speakers);
+                    $detailsErrors = $errors->getBag('details');
+                @endphp
+                @if($detailsMissing)
+                    <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                        Merci de compléter le résumé et les intervenants de votre intervention.
+                    </p>
+                @endif
+                <details class="mt-3" @if($detailsMissing || $detailsErrors->any()) open @endif>
+                    <summary class="cursor-pointer text-xs font-bold text-blue-700">Informations de l’intervention</summary>
+                    <form method="POST"
+                          action="{{ route('exhibitor.slots.request.details', $selectedConference) }}"
+                          class="mt-2 space-y-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3">
+                        @csrf
+                        @method('PUT')
+                        <label for="details-title" class="block text-xs font-bold text-slate-700">Titre <span class="text-red-600">*</span></label>
+                        <input id="details-title" name="title" required maxlength="150"
+                               value="{{ $detailsErrors->any() ? old('title') : $selectedConference->title }}"
+                               class="block w-full rounded-lg border-slate-300 px-3 py-2 text-xs">
+                        <label for="details-summary" class="block text-xs font-bold text-slate-700">Résumé (5 lignes max.) <span class="text-red-600">*</span></label>
+                        <textarea id="details-summary" name="summary" rows="4" required maxlength="800"
+                                  class="block w-full rounded-lg border-slate-300 px-3 py-2 text-xs">{{ $detailsErrors->any() ? old('summary') : $selectedConference->summary }}</textarea>
+                        <label for="details-speakers" class="block text-xs font-bold text-slate-700">Intervenant(s) <span class="text-red-600">*</span></label>
+                        <input id="details-speakers" name="speakers" required maxlength="500"
+                               value="{{ $detailsErrors->any() ? old('speakers') : $selectedConference->speakers }}"
+                               placeholder="Nom, prénom et fonction"
+                               class="block w-full rounded-lg border-slate-300 px-3 py-2 text-xs">
+                        @foreach($detailsErrors->all() as $message)
+                            <p class="text-xs font-semibold text-red-700">{{ $message }}</p>
+                        @endforeach
+                        <button type="submit" class="w-full rounded-lg bg-blue-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-blue-700">Enregistrer les informations</button>
+                    </form>
+                </details>
+                @if($selectedConference->hasPendingCancellation())
+                    <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        <p class="font-bold">Demande d’annulation envoyée le {{ $selectedConference->cancellation_requested_at->format('d/m/Y à H:i') }}</p>
+                        <p class="mt-1">Votre réservation reste active jusqu’à la décision du Responsable Conférences.</p>
+                    </div>
+                @else
+                    <details class="mt-3" @if($errors->cancellation->any()) open @endif>
+                        <summary class="cursor-pointer text-xs font-bold text-red-700">Demander l’annulation de cette réservation</summary>
+                        <form method="POST"
+                              action="{{ route('exhibitor.slots.request.cancellation', $selectedConference) }}"
+                              class="mt-2 space-y-2 rounded-lg border border-red-100 bg-red-50/60 p-3"
+                              onsubmit="return confirm('Envoyer la demande d’annulation au Responsable Conférences ?');">
+                            @csrf
+                            <label for="cancellation-reason" class="block text-xs font-bold text-slate-700">Motif de l’annulation <span class="text-red-600">*</span></label>
+                            <textarea id="cancellation-reason" name="cancellation_reason" rows="3" minlength="5" maxlength="1000" required
+                                      placeholder="Expliquez pourquoi vous souhaitez annuler..."
+                                      class="block w-full rounded-lg border-slate-300 px-3 py-2 text-xs">{{ old('cancellation_reason') }}</textarea>
+                            @foreach($errors->cancellation->all() as $message)
+                                <p class="text-xs font-semibold text-red-700">{{ $message }}</p>
+                            @endforeach
+                            <p class="text-[11px] text-slate-500">C’est le Responsable Conférences qui confirme l’annulation. Votre créneau reste réservé en attendant.</p>
+                            <button type="submit" class="w-full rounded-lg bg-red-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-red-700">Envoyer la demande d’annulation</button>
+                        </form>
+                    </details>
+                @endif
+            @elseif ($directSlots->filter(fn ($slot) => $slot->status->isSold())->isEmpty())
                 <p class="mt-2 text-sm text-slate-600">Après validation de votre réservation, vous pourrez transmettre votre support et discuter avec le Responsable Conférences ici.</p>
             @endif
         </div>
@@ -932,6 +1073,45 @@
                         <button type="submit" class="w-full rounded-lg bg-blue-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-blue-700">Envoyer le message</button>
                     </form>
                 </div>
+            </div>
+        @endif
+        {{-- Créneaux réservés directement par l'organisation : envoi du support --}}
+        @php $directSold = $directSlots->filter(fn ($slot) => $slot->status->isSold()); @endphp
+        @if ($directSold->isNotEmpty())
+            <div class="space-y-3 border-t border-slate-100 p-3 sm:p-4">
+                <div>
+                    <h3 class="text-sm font-extrabold text-[#0F2347]">Créneaux réservés par l'organisation</h3>
+                    <p class="mt-1 text-[11px] text-slate-500">Envoyez ici votre support de présentation (PPT, PPTX ou PDF, 20 Mo max).</p>
+                </div>
+                @foreach ($directSold as $directSlot)
+                    <div class="rounded-xl border border-slate-200 p-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-xs font-bold text-slate-800">
+                                {{ $directSlot->code }} · {{ $directSlot->space->type->label() }}
+                                · {{ $directSlot->date->locale('fr')->isoFormat('D MMM YYYY') }} · {{ $directSlot->time_range }}
+                            </p>
+                            <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $directSlot->support_path ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
+                                {{ $directSlot->support_path ? 'Support envoyé' : 'Non envoyé' }}
+                            </span>
+                        </div>
+                        @if ($directSlot->title)
+                            <p class="mt-1 text-xs text-slate-600">{{ $directSlot->title }}</p>
+                        @endif
+                        @if ($directSlot->support_path)
+                            <a href="{{ route('exhibitor.slots.support.download', $directSlot) }}" class="mt-2 inline-block break-all text-xs font-bold text-blue-700 underline">
+                                {{ $directSlot->support_original_name ?? 'Télécharger le support' }}
+                            </a>
+                        @endif
+                        <form method="POST" enctype="multipart/form-data" action="{{ route('exhibitor.slots.support.store', $directSlot) }}" class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                            @csrf
+                            <label class="sr-only" for="direct-support-{{ $directSlot->id }}">Support du créneau {{ $directSlot->code }}</label>
+                            <input id="direct-support-{{ $directSlot->id }}" name="support" type="file" accept=".pdf,.ppt,.pptx" required class="block w-full min-w-0 rounded-lg border border-slate-200 p-2 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2 file:py-1.5 file:font-bold file:text-blue-700">
+                            <button class="shrink-0 rounded-lg bg-blue-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-blue-700">
+                                {{ $directSlot->support_path ? 'Remplacer' : 'Envoyer' }}
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
             </div>
         @endif
     </section>

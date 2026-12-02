@@ -161,6 +161,71 @@
         @endforeach
     </section>
 
+    {{-- TARIFS DES ESPACES --}}
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="tariffs-title">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 id="tariffs-title" class="text-lg font-black text-[#0F2347]">Tarifs des espaces</h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    Le nouveau tarif s'applique aux créneaux <strong>disponibles</strong>, aux <strong>options</strong> et aux prochaines réservations.
+                    Les créneaux déjà réservés ou payés gardent le prix convenu.
+                </p>
+            </div>
+        </div>
+
+        @if ($errors->getBag('price')->any())
+            <div role="alert" class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {{ $errors->getBag('price')->first() }}
+            </div>
+        @endif
+
+        <div class="mt-5 grid gap-4 lg:grid-cols-2">
+            @foreach ($spaces as $space)
+                @php
+                    $isConference = $space->type === \App\Enums\SpaceType::Conference;
+                    $currentPrice = $space->currentPrice();
+                    $inputValue = (int) old('space_id') === $space->id
+                        ? old('price_excl_tax')
+                        : rtrim(rtrim(number_format($currentPrice, 2, '.', ''), '0'), '.');
+                @endphp
+                <article class="rounded-xl border {{ $isConference ? 'border-blue-100 bg-blue-50/40' : 'border-teal-100 bg-teal-50/40' }} p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-black text-[#0F2347]">{{ $space->type->label() }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ $isConference ? 'Créneau de 1 heure' : 'Créneau de 2 heures' }}</p>
+                        </div>
+                        <p class="text-right">
+                            <span class="block text-2xl font-black text-[#0F2347]">{{ \App\Models\Space::formatPrice($currentPrice) }}</span>
+                            <span class="text-xs font-semibold text-slate-500">HT / créneau</span>
+                        </p>
+                    </div>
+
+                    <form method="POST" action="{{ route('responsable-conferences.tariffs.update', $space) }}" class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end"
+                          onsubmit="return confirm('Nouveau tarif « {{ $space->type->label() }} » : ' + this.price_excl_tax.value.trim() + ' € HT par créneau.\n\nIl s’appliquera à {{ $space->available_slots_count }} créneau(x) disponible(s) ou en option. Les réservations confirmées gardent leur prix.\n\nConfirmer ?');">
+                        @csrf
+                        @method('PUT')
+                        <input type="hidden" name="space_id" value="{{ $space->id }}">
+                        <label class="block flex-1 text-xs font-bold text-slate-600">
+                            Nouveau tarif HT (€)
+                            <input type="text" inputmode="numeric" name="price_excl_tax" value="{{ $inputValue }}" required placeholder="ex. 1500"
+                                   class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-[#0F2347]">
+                        </label>
+                        <button type="submit" class="rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">
+                            Mettre à jour le tarif
+                        </button>
+                    </form>
+
+                    <p class="mt-2 text-xs text-slate-500">
+                        {{ $space->available_slots_count }} créneau{{ $space->available_slots_count > 1 ? 'x' : '' }} disponible{{ $space->available_slots_count > 1 ? 's' : '' }} concerné{{ $space->available_slots_count > 1 ? 's' : '' }}.
+                        @if ($space->price_updated_at)
+                            Dernière modification le {{ $space->price_updated_at->format('d/m/Y à H:i') }}{{ $space->priceUpdater ? ' par '.$space->priceUpdater->name : '' }}.
+                        @endif
+                    </p>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
     {{-- MAIN PROGRAMME --}}
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
@@ -610,9 +675,20 @@
                                             </div>
                                         </details>
 
-                                        @if(in_array($slot->id, $manualReservationIds, true))
+                                        @if(in_array($slot->id, $editableReservationIds, true))
+                                            @php $isValidated = in_array($slot->id, $validatedSlotIds, true); @endphp
                                             <details class="mt-3 border-t border-slate-100 pt-3">
-                                                <summary class="cursor-pointer text-xs font-bold text-blue-700">Modifier la réservation</summary>
+                                                <summary class="cursor-pointer text-xs font-bold text-blue-700">
+                                                    Modifier la réservation
+                                                    @if($isValidated)
+                                                        <span class="ml-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Validée</span>
+                                                    @endif
+                                                </summary>
+                                                @if($isValidated)
+                                                    <p class="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
+                                                        Cette réservation a été validée. Vous pouvez encore corriger ses informations : la demande de l’exposant est mise à jour en même temps.
+                                                    </p>
+                                                @endif
                                                 <form method="POST" action="{{ route('responsable-conferences.reservations.update', $slot) }}" class="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
                                                     @csrf
                                                     @method('PUT')
@@ -648,11 +724,45 @@
                                                     <button type="submit" class="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700">Enregistrer les modifications</button>
                                                 </form>
                                             </details>
-                                            <form method="POST" action="{{ route('responsable-conferences.reservations.destroy', $slot) }}" class="mt-2" onsubmit="return confirm('Supprimer cette réservation et libérer le créneau ?');">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50">Supprimer la réservation</button>
-                                            </form>
+                                            @if(in_array($slot->id, $manualReservationIds, true))
+                                                <form method="POST" action="{{ route('responsable-conferences.reservations.destroy', $slot) }}" class="mt-2" onsubmit="return confirm('Supprimer cette réservation et libérer le créneau ?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50">Supprimer la réservation</button>
+                                                </form>
+                                            @endif
+                                            @if($slot->status === \App\Enums\SlotStatus::Option)
+                                                <form method="POST" action="{{ route('responsable-conferences.reservations.confirm', $slot) }}" class="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3" onsubmit="return confirm('Confirmer cette option ? Le créneau comptera dans les ventes{{ $slot->exhibitor_id ? ' et l’exposant pourra envoyer son support' : '' }}.');">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <label class="text-xs font-semibold text-amber-900" for="confirm-status-{{ $slot->id }}">Confirmer l’option en</label>
+                                                    <select id="confirm-status-{{ $slot->id }}" name="status" class="rounded-lg border border-amber-200 bg-white px-2 py-1.5 text-xs">
+                                                        <option value="reserved">Réservé</option>
+                                                        <option value="paid">Payé</option>
+                                                    </select>
+                                                    <button type="submit" class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700">Confirmer l’option</button>
+                                                </form>
+                                            @endif
+                                            @php $validatedRequest = ($validatedRequests ?? collect())->get($slot->id); @endphp
+                                            @if($validatedRequest)
+                                                @if($validatedRequest->cancellation_requested_at)
+                                                    <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                                                        <span class="font-bold">Annulation demandée par l’exposant :</span>
+                                                        « {{ $validatedRequest->cancellation_reason }} »
+                                                    </p>
+                                                @endif
+                                                <details class="mt-2">
+                                                    <summary class="cursor-pointer text-xs font-bold text-red-700">Annuler la réservation</summary>
+                                                    <form method="POST" action="{{ route('responsable-conferences.requests.destroy', $validatedRequest->id) }}" class="mt-2 space-y-2 rounded-xl bg-red-50/60 p-3" onsubmit="return confirm('Annuler cette réservation validée et libérer le créneau ? L’exposant sera prévenu.');">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <label class="block text-xs font-semibold text-slate-600">Motif (facultatif)
+                                                            <textarea name="reason" maxlength="1000" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">{{ $validatedRequest->cancellation_reason ? 'Annulation demandée par l’exposant : '.$validatedRequest->cancellation_reason : '' }}</textarea>
+                                                        </label>
+                                                        <button type="submit" class="rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Confirmer l’annulation</button>
+                                                    </form>
+                                                </details>
+                                            @endif
                                         @endif
 
                                     </div>

@@ -75,6 +75,13 @@ class CommercialSlotController extends Controller
             'statuses' => SlotStatus::cases(),
             'exhibitors' => Exhibitor::query()->where('commercial_id', $commercial->id)->orderBy('company_name')->get(['id', 'company_name']),
             'stats' => $this->service->stats(),
+            // Réservations validées : statut et titulaire gérés par le Responsable Conférences.
+            'validatedSlotIds' => SlotRequest::query()
+                ->where('status', SlotRequestStatus::Accepted)
+                ->whereNotNull('assigned_slot_id')
+                ->pluck('assigned_slot_id')
+                ->map(fn ($id) => (int) $id)
+                ->all(),
             'pendingRequestsCount' => SlotRequest::query()->where('status', SlotRequestStatus::Pending)
                 ->whereHas('exhibitor', fn ($query) => $query->where('commercial_id', $commercial->id))
                 ->count(),

@@ -26,6 +26,8 @@ class ResponsableConferenceNotificationController extends Controller
     'conference_request',
     'conference_accepted',
     'conference_rejected',
+    'conference_cancelled',
+    'conference_cancellation_request',
     'conference_message',
     'conference_support',
     'conference_support_review',
@@ -160,6 +162,8 @@ class ResponsableConferenceNotificationController extends Controller
                 'conference_request',
                 'conference_accepted',
                 'conference_rejected',
+                'conference_cancelled',
+                'conference_cancellation_request',
             ],
             true
         )) {
@@ -169,6 +173,8 @@ class ResponsableConferenceNotificationController extends Controller
                     'status' => match ($item->data['type']) {
                         'conference_accepted' => 'accepted',
                         'conference_rejected' => 'rejected',
+                        'conference_cancelled' => 'cancelled',
+                        'conference_cancellation_request' => 'cancellation',
                         default => 'pending',
                     },
                 ]

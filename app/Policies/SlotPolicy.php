@@ -43,6 +43,36 @@ class SlotPolicy
         return $user->role === UserRole::ResponsableConferences && $user->is_active;
     }
 
+    /** Modifier le tarif HT d'un espace (conférence / lounge). */
+    public function updatePrice(User $user): bool
+    {
+        return $user->role === UserRole::ResponsableConferences && $user->is_active;
+    }
+
+    /**
+     * Modifier les informations d'une réservation gérée par le responsable :
+     * réservation manuelle OU réservation déjà validée (demande acceptée),
+     * qui reste modifiable après validation.
+     * Une réservation créée directement par un commercial reste gérée par ce commercial.
+     */
+    public function editReservation(User $user, Slot $slot): bool
+    {
+        if ($user->role !== UserRole::ResponsableConferences || ! $user->is_active || ! $slot->status->isTaken()) {
+            return false;
+        }
+
+        return $slot->commercial_id === null || $this->isValidated($slot);
+    }
+
+    /** Le créneau est attribué par une demande acceptée (réservation validée). */
+    private function isValidated(Slot $slot): bool
+    {
+        return \App\Models\SlotRequest::query()
+            ->where('assigned_slot_id', $slot->id)
+            ->where('status', \App\Enums\SlotRequestStatus::Accepted->value)
+            ->exists();
+    }
+
     /** Réservation créée par le responsable, hors demande acceptée ou réservation commerciale. */
     public function manageManualReservation(User $user, Slot $slot): bool
     {

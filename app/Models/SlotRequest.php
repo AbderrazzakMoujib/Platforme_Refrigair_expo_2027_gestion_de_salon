@@ -24,10 +24,12 @@ class SlotRequest extends Model
         'processed_by',
         'processed_at',
         'support_details',
-'support_review_status',
-'support_review_note',
-'support_reviewed_at',
-'support_reviewed_by',
+        'support_review_status',
+        'support_review_note',
+        'support_reviewed_at',
+        'support_reviewed_by',
+        'cancellation_requested_at',
+        'cancellation_reason',
     ];
 
     protected function casts(): array
@@ -37,7 +39,15 @@ class SlotRequest extends Model
             'status' => SlotRequestStatus::class,
             'processed_at' => 'datetime',
             'support_reviewed_at' => 'datetime',
+            'cancellation_requested_at' => 'datetime',
         ];
+    }
+
+    /** L'exposant a demandé l'annulation de cette réservation acceptée (en attente du Responsable). */
+    public function hasPendingCancellation(): bool
+    {
+        return $this->status === SlotRequestStatus::Accepted
+            && $this->cancellation_requested_at !== null;
     }
 
     public function exhibitor(): BelongsTo
