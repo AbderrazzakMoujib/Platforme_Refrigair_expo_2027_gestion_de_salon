@@ -14,6 +14,7 @@
             </div>
             <span class="inline-flex w-fit items-center rounded-full px-3 py-1.5 text-sm font-semibold {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">
                 {{ $isComplete ? 'Complet' : 'À compléter' }}
+                
             </span>
         </header>
 
