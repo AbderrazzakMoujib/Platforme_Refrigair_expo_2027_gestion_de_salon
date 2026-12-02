@@ -12,6 +12,7 @@ use App\Models\SlotRequest;
 use App\Models\SlotRequestDecision;
 use App\Models\Space;
 use App\Models\User;
+use App\Notifications\ConferenceCollaborationNotification;
 use App\Notifications\SlotConfirmedNotification;
 use App\Notifications\SlotRequestRejectedNotification;
 use Illuminate\Http\UploadedFile;
@@ -60,6 +61,21 @@ class SlotService
             $status = SlotStatus::from($data['status']);
             $exhibitorId = ! empty($data['exhibitor_id']) ? (int) $data['exhibitor_id'] : null;
             $exhibitorName = $exhibitorId ? null : (trim((string) ($data['exhibitor_name'] ?? '')) ?: null);
+
+            // Réservation validée (demande acceptée) : seul le Responsable Conférences
+            // peut l'annuler. Le commercial peut corriger ses informations, pas son
+            // statut ni son titulaire (sinon la demande resterait « acceptée » à tort).
+            $acceptedRequest = $this->acceptedRequestFor($locked);
+            $previousStatus = $locked->status;
+
+            // Le suivi du paiement reste possible : Réservé ↔ Payé.
+            if ($acceptedRequest
+                && $commercial->role !== UserRole::ResponsableConferences
+                && (! $status->isSold() || ! $this->sameHolder($locked, $exhibitorId, $exhibitorName))) {
+                throw ValidationException::withMessages([
+                    'status' => "Le créneau {$locked->code} est une réservation validée par le Responsable Conférences : vous pouvez la passer en Réservé ou Payé, mais pas la libérer, la remettre en option ni changer son titulaire. Pour l'annuler, contactez le Responsable Conférences.",
+                ]);
+            }
 
             if ($status === SlotStatus::Available) {
                 $exhibitorId = null;
@@ -115,6 +131,28 @@ class SlotService
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            // Créneau libre qui vient d'être pris : les demandes bloquées sont refusées.
+            if ($previousStatus === SlotStatus::Available && $locked->status->isTaken()) {
+                $this->rejectBlockedPendingRequests($locked, $commercial);
+            }
+
+            if ($acceptedRequest) {
+                // La demande validée reste alignée sur le créneau (titre / résumé / intervenants).
+                $sync = array_filter([
+                    'title' => $data['title'] ?? null,
+                    'summary' => $data['summary'] ?? null,
+                    'speakers' => $data['speakers'] ?? null,
+                ], fn ($value) => filled($value));
+
+                if ($sync !== []) {
+                    $acceptedRequest->update($sync);
+                }
+            } elseif ($locked->exhibitor_id !== null && $locked->status->isSold()) {
+                // Réservation confirmée pour un exposant inscrit : même circuit qu'une
+                // demande acceptée (support vérifié, messagerie, « Réservations confirmées »).
+                $this->createAcceptedRequestFor($locked, $commercial);
+            }
+
             return $locked;
         });
 
@@ -143,17 +181,188 @@ class SlotService
                 ]);
             }
 
+            // La demande acceptée d'une réservation confirmée pour un exposant
+            // est créée par update() (même circuit qu'une demande acceptée).
             return $this->update($locked, $data, $processor);
+        });
+    }
+
+    /**
+     * Le Responsable confirme une option : Réservé ou Payé.
+     * Pour un exposant inscrit, la demande acceptée est créée (support, messagerie…).
+     */
+    public function confirmOption(Slot $slot, SlotStatus $status, User $manager): Slot
+    {
+        $slot = DB::transaction(function () use ($slot, $status, $manager): Slot {
+            $locked = Slot::query()->lockForUpdate()->findOrFail($slot->id);
+            Gate::forUser($manager)->authorize('editReservation', $locked);
+
+            if ($locked->status !== SlotStatus::Option || ! $status->isSold()) {
+                throw ValidationException::withMessages([
+                    'status' => "Le créneau {$locked->code} n'est pas en option.",
+                ]);
+            }
+
+            $locked->update(['status' => $status]);
+
+            if ($locked->exhibitor_id !== null && ! $this->acceptedRequestFor($locked)) {
+                $this->createAcceptedRequestFor($locked, $manager);
+            }
+
+            return $locked->fresh(['space', 'exhibitor']);
+        });
+
+        DB::afterCommit(fn () => $this->notifyHolder($slot, new SlotConfirmedNotification($slot)));
+
+        return $slot;
+    }
+
+    /**
+     * Un créneau vient d'être pris : les demandes en attente qui le visaient et dont
+     * plus aucun choix n'est disponible sont refusées automatiquement (exposant prévenu).
+     * Une demande qui garde un autre choix libre reste en attente.
+     */
+    private function rejectBlockedPendingRequests(Slot $slot, ?User $processor): void
+    {
+        $pendingRequests = SlotRequest::query()
+            ->where('status', SlotRequestStatus::Pending->value)
+            ->where(fn ($query) => $query
+                ->where('first_choice_slot_id', $slot->id)
+                ->orWhere('second_choice_slot_id', $slot->id))
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($pendingRequests as $pendingRequest) {
+            $stillAvailable = Slot::query()
+                ->whereIn('id', $pendingRequest->choiceIds())
+                ->where('status', SlotStatus::Available->value)
+                ->exists();
+
+            if ($stillAvailable) {
+                continue;
+            }
+
+            $exhibitor = Exhibitor::query()->find($pendingRequest->exhibitor_id);
+            $processedAt = now();
+            $reason = "Le créneau {$slot->code} a été attribué entre-temps. Vous pouvez envoyer une nouvelle demande sur un autre créneau disponible.";
+
+            $pendingRequest->update([
+                'status' => SlotRequestStatus::Rejected,
+                'rejection_reason' => $reason,
+                'processed_by' => $processor?->id,
+                'processed_at' => $processedAt,
+            ]);
+
+            SlotRequestDecision::query()->create([
+                'slot_request_id' => $pendingRequest->id,
+                'exhibitor_id' => $exhibitor?->id,
+                'exhibitor_name' => $exhibitor?->company_name ?? 'Exposant',
+                'request_title' => $pendingRequest->title,
+                'request_type' => $pendingRequest->type->value,
+                'decision' => SlotRequestStatus::Rejected->value,
+                'reason' => 'Refus automatique : '.$reason,
+                'processed_by' => $processor?->id,
+                'processor_name' => $processor?->name ?? 'Système',
+                'processed_at' => $processedAt,
+            ]);
+
+            if ($exhibitor) {
+                DB::afterCommit(fn () => $this->notifyExhibitor($exhibitor, new SlotRequestRejectedNotification($pendingRequest)));
+            }
+        }
+    }
+
+    /** Demande acceptée qui occupe ce créneau (réservation validée), verrouillée. */
+    private function acceptedRequestFor(Slot $slot): ?SlotRequest
+    {
+        return SlotRequest::query()
+            ->where('assigned_slot_id', $slot->id)
+            ->where('status', SlotRequestStatus::Accepted->value)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    /** Crée la demande acceptée (et sa décision) d'une réservation faite directement. */
+    public function createAcceptedRequestFor(Slot $slot, ?User $processor, string $reason = 'Réservation directe depuis le planning.'): SlotRequest
+    {
+        $slot->loadMissing('space:id,type', 'exhibitor:id,company_name');
+        $processedAt = now();
+
+        $request = SlotRequest::query()->create([
+            'exhibitor_id' => $slot->exhibitor_id,
+            'type' => $slot->space->type->value,
+            'title' => $slot->title ?: "Réservation {$slot->code}",
+            'summary' => $slot->summary ?? '',
+            'speakers' => $slot->speakers ?? '',
+            'first_choice_slot_id' => $slot->id,
+            'status' => SlotRequestStatus::Accepted,
+            'assigned_slot_id' => $slot->id,
+            'processed_by' => $processor?->id,
+            'processed_at' => $processedAt,
+        ]);
+
+        SlotRequestDecision::query()->create([
+            'slot_request_id' => $request->id,
+            'exhibitor_id' => $slot->exhibitor_id,
+            'exhibitor_name' => $slot->exhibitor?->company_name ?? 'Exposant',
+            'request_title' => $request->title,
+            'request_type' => $request->type->value,
+            'decision' => SlotRequestStatus::Accepted->value,
+            'reason' => $reason,
+            'assigned_slot_id' => $slot->id,
+            'processed_by' => $processor?->id,
+            'processor_name' => $processor?->name ?? 'Reprise des données',
+            'processed_at' => $processedAt,
+        ]);
+
+        return $request;
+    }
+
+    /**
+     * L'exposant annule lui-même une demande encore en attente.
+     * La demande est conservée (statut « Annulée ») pour son suivi et l'historique.
+     */
+    public function cancelOwnRequest(SlotRequest $request, User $exhibitorUser): SlotRequest
+    {
+        return DB::transaction(function () use ($request, $exhibitorUser): SlotRequest {
+            $locked = SlotRequest::query()->lockForUpdate()->findOrFail($request->id);
+            Gate::forUser($exhibitorUser)->authorize('cancelOwn', $locked);
+
+            $exhibitor = Exhibitor::query()->find($locked->exhibitor_id);
+            $processedAt = now();
+            $reason = 'Annulée par l’exposant.';
+
+            $locked->update([
+                'status' => SlotRequestStatus::Cancelled,
+                'rejection_reason' => $reason,
+                'processed_by' => $exhibitorUser->id,
+                'processed_at' => $processedAt,
+            ]);
+
+            SlotRequestDecision::query()->create([
+                'slot_request_id' => $locked->id,
+                'exhibitor_id' => $exhibitor?->id,
+                'exhibitor_name' => $exhibitor?->company_name ?? 'Exposant',
+                'request_title' => $locked->title,
+                'request_type' => $locked->type->value,
+                'decision' => SlotRequestStatus::Cancelled->value,
+                'reason' => $reason,
+                'processed_by' => $exhibitorUser->id,
+                'processor_name' => $exhibitor?->company_name ?? $exhibitorUser->name,
+                'processed_at' => $processedAt,
+            ]);
+
+            return $locked;
         });
     }
 
     /**
      * Change le tarif HT d'un espace.
      *
-     * Le nouveau tarif s'applique à l'espace et à ses créneaux encore disponibles ;
-     * les créneaux en option, réservés ou payés gardent le prix convenu.
+     * Le nouveau tarif s'applique à l'espace, à ses créneaux disponibles et aux options
+     * (pas encore vendues) ; les créneaux réservés ou payés gardent le prix convenu.
      *
-     * @return int nombre de créneaux disponibles mis au nouveau tarif
+     * @return int nombre de créneaux (disponibles + options) mis au nouveau tarif
      */
     public function updateSpacePrice(Space $space, float $price, User $manager): int
     {
@@ -168,9 +377,10 @@ class SlotService
                 'price_updated_at' => now(),
             ]);
 
+            // Une option n'est pas encore vendue : elle suit aussi le nouveau tarif.
             return Slot::query()
                 ->where('space_id', $locked->id)
-                ->where('status', SlotStatus::Available->value)
+                ->whereIn('status', [SlotStatus::Available->value, SlotStatus::Option->value])
                 ->update(['price_excl_tax' => $price, 'updated_at' => now()]);
         });
     }
@@ -249,10 +459,128 @@ class SlotService
         });
     }
 
-    /** Delete non-accepted requests; accepted reservations are canceled and safely released with audit retained. */
+    /**
+     * L'exposant demande l'annulation d'une réservation acceptée.
+     * Rien n'est libéré : le Responsable décide (annuler ou maintenir).
+     */
+    public function requestCancellation(SlotRequest $request, User $exhibitorUser, string $reason): SlotRequest
+    {
+        $updated = DB::transaction(function () use ($request, $exhibitorUser, $reason): SlotRequest {
+            $locked = SlotRequest::query()->lockForUpdate()->findOrFail($request->id);
+            Gate::forUser($exhibitorUser)->authorize('requestCancellation', $locked);
+
+            $reason = trim($reason);
+
+            $locked->update([
+                'cancellation_requested_at' => now(),
+                'cancellation_reason' => $reason,
+            ]);
+
+            // Trace dans la conversation privée de la conférence.
+            $locked->conferenceMessages()->create([
+                'sender_id' => $exhibitorUser->id,
+                'body' => "Demande d’annulation de la réservation : {$reason}",
+            ]);
+
+            return $locked->load('exhibitor', 'assignedSlot');
+        });
+
+        DB::afterCommit(fn () => app(ConferenceManagerNotificationService::class)->cancellationRequested($updated));
+
+        return $updated;
+    }
+
+    /**
+     * L'exposant complète les informations de son intervention (réservation acceptée) :
+     * la demande et le créneau restent alignés, le Responsable est prévenu.
+     *
+     * @param  array{title: string, summary: string, speakers: string}  $data
+     */
+    public function updateRequestDetails(SlotRequest $request, array $data, User $exhibitorUser): SlotRequest
+    {
+        $updated = DB::transaction(function () use ($request, $data, $exhibitorUser): SlotRequest {
+            $locked = SlotRequest::query()->lockForUpdate()->findOrFail($request->id);
+            Gate::forUser($exhibitorUser)->authorize('updateDetails', $locked);
+
+            $slot = Slot::query()->lockForUpdate()->findOrFail($locked->assigned_slot_id);
+            abort_unless((int) $slot->exhibitor_id === (int) $locked->exhibitor_id && $slot->status->isTaken(), 403);
+
+            $details = [
+                'title' => trim($data['title']),
+                'summary' => trim($data['summary']),
+                'speakers' => trim($data['speakers']),
+            ];
+
+            $locked->update($details);
+            $slot->update($details);
+
+            $locked->conferenceMessages()->create([
+                'sender_id' => $exhibitorUser->id,
+                'body' => "Informations de l’intervention mises à jour.\nTitre : {$details['title']}\nIntervenant(s) : {$details['speakers']}",
+            ]);
+
+            return $locked->load('exhibitor', 'assignedSlot');
+        });
+
+        DB::afterCommit(fn () => app(ConferenceManagerNotificationService::class)->detailsUpdated($updated));
+
+        return $updated;
+    }
+
+    /** Le Responsable refuse la demande d'annulation : la réservation est maintenue. */
+    public function declineCancellation(SlotRequest $request, User $manager, ?string $note = null): SlotRequest
+    {
+        $updated = DB::transaction(function () use ($request, $manager, $note): SlotRequest {
+            $locked = SlotRequest::query()->lockForUpdate()->findOrFail($request->id);
+            Gate::forUser($manager)->authorize('declineCancellation', $locked);
+
+            $note = trim((string) $note);
+
+            $locked->update([
+                'cancellation_requested_at' => null,
+                'cancellation_reason' => null,
+            ]);
+
+            $locked->conferenceMessages()->create([
+                'sender_id' => $manager->id,
+                'body' => 'Demande d’annulation refusée : la réservation est maintenue.'.($note !== '' ? " {$note}" : ''),
+            ]);
+
+            return $locked->load('exhibitor.user', 'assignedSlot');
+        });
+
+        $this->notifyRequestExhibitor(
+            $updated,
+            'conference_cancellation_declined',
+            'Annulation refusée',
+            "Votre réservation {$updated->assignedSlot?->code} est maintenue. Consultez la messagerie de votre conférence."
+        );
+
+        return $updated;
+    }
+
+    /** Notification en plateforme à l'exposant d'une demande (si son compte est actif). */
+    private function notifyRequestExhibitor(SlotRequest $request, string $type, string $title, string $message): void
+    {
+        $request->loadMissing('exhibitor.user');
+        $user = $request->exhibitor?->user;
+
+        if ($user && $user->is_active) {
+            $user->notify(new ConferenceCollaborationNotification($type, $title, $message, $request->id));
+        }
+    }
+
+    /**
+     * Annulation par le Responsable : une réservation acceptée est libérée, une demande
+     * en attente est simplement close. Dans les deux cas la demande passe « Annulée »,
+     * la décision est archivée et l'exposant est prévenu.
+     */
     public function cancelRequest(SlotRequest $request, User $manager, ?string $reason = null): void
     {
-        DB::transaction(function () use ($request, $manager, $reason): void {
+        $cancelledReservation = null;
+        $releasedReservation = false;
+
+        DB::transaction(function () use ($request, $manager, $reason, &$cancelledReservation, &$releasedReservation): void {
             $lockedRequest = SlotRequest::query()->lockForUpdate()->findOrFail($request->id);
             Gate::forUser($manager)->authorize('cancel', $lockedRequest);
 
@@ -283,23 +611,27 @@ class SlotService
                 }
             }
 
-            // Pending and rejected requests have no confirmed reservation to release.
-            // Their conversations cascade with deletion; existing decision snapshots
-            // survive because slot_request_decisions.slot_request_id is nullOnDelete.
-            if ($lockedRequest->status !== SlotRequestStatus::Accepted) {
-                $lockedRequest->delete();
-
-                return;
-            }
+            // Demande en attente : rien à libérer. Elle n'est plus supprimée mais passe
+            // « Annulée » (comme une annulation par l'exposant) et reste dans l'historique.
+            $wasAccepted = $lockedRequest->status === SlotRequestStatus::Accepted;
 
             $processedAt = now();
             $reason = trim((string) $reason);
+
+            // Annulation demandée par l'exposant : son motif sert de motif par défaut.
+            if ($reason === '' && filled($lockedRequest->cancellation_reason)) {
+                $reason = 'Annulation demandée par l’exposant : '.$lockedRequest->cancellation_reason;
+            }
+
             $lockedRequest->update([
                 'status' => SlotRequestStatus::Cancelled,
                 'rejection_reason' => $reason !== '' ? $reason : null,
                 'processed_by' => $manager->id,
                 'processed_at' => $processedAt,
             ]);
+
+            $cancelledReservation = $lockedRequest;
+            $releasedReservation = $wasAccepted;
 
             SlotRequestDecision::query()->create([
                 'slot_request_id' => $lockedRequest->id,
@@ -315,6 +647,25 @@ class SlotService
                 'processed_at' => $processedAt,
             ]);
         });
+
+        // Réservation ou demande annulée : l'exposant est prévenu.
+        if ($cancelledReservation && $releasedReservation) {
+            $code = Slot::query()->whereKey($cancelledReservation->assigned_slot_id)->value('code') ?? '';
+
+            $this->notifyRequestExhibitor(
+                $cancelledReservation,
+                'conference_reservation_cancelled',
+                'Réservation annulée',
+                trim("Votre réservation {$code} a été annulée par le Responsable Conférences.")
+            );
+        } elseif ($cancelledReservation) {
+            $this->notifyRequestExhibitor(
+                $cancelledReservation,
+                'conference_reservation_cancelled',
+                'Demande annulée',
+                "Votre demande « {$cancelledReservation->title} » a été annulée par le Responsable Conférences."
+            );
+        }
     }
 
     /** Accepte une demande et attribue l'un des deux créneaux choisis. */
@@ -381,6 +732,9 @@ class SlotService
                 'processor_name' => $processor->name,
                 'processed_at' => $processedAt,
             ]);
+
+            // Les autres demandes en attente sur ce créneau, sans autre choix libre, sont refusées.
+            $this->rejectBlockedPendingRequests($slot, $processor);
 
             return $slot;
         });

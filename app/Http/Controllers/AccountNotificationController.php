@@ -136,6 +136,7 @@ class AccountNotificationController extends Controller
                 'conference_message',
                 'conference_support',
                 'conference_support_review',
+                'conference_cancellation_declined',
             ], true)
         ) {
             $requestId = $data['slot_request_id'] ?? null;
@@ -170,6 +171,11 @@ class AccountNotificationController extends Controller
             )->withFragment('conference-followup');
         }
 
+
+        // Réservation annulée par le Responsable : retour à la page Conférences & Lounge.
+        if ($user->role === UserRole::Exposant && ($data['type'] ?? null) === 'conference_reservation_cancelled') {
+            return redirect()->route('exhibitor.slots.index');
+        }
 
         // Ouvrir une notification de demande d'équipements.
         if (($data['type'] ?? null) === 'equipment_request') {

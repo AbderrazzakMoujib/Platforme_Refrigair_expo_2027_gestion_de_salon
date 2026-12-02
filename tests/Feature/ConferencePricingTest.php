@@ -46,7 +46,7 @@ class ConferencePricingTest extends TestCase
         $manager = $this->manager();
         $conference = $this->space(SpaceType::Conference);
 
-        // 1 option, 1 réservé, 1 payé : 9 créneaux de conférence restent disponibles.
+        // 1 option, 1 réservé, 1 payé : 9 disponibles + 1 option suivent le nouveau tarif.
         $this->slot('C2-1')->update(['status' => SlotStatus::Option, 'exhibitor_name' => 'Prospect']);
         $this->slot('C2-2')->update(['status' => SlotStatus::Reserved, 'exhibitor_name' => 'Media']);
         $this->slot('C3-1')->update(['status' => SlotStatus::Paid, 'exhibitor_name' => 'Client payé']);
@@ -55,7 +55,7 @@ class ConferencePricingTest extends TestCase
             ->put(route('responsable-conferences.tariffs.update', $conference), ['price_excl_tax' => '1 800'])
             ->assertRedirect(route('responsable-conferences.planning'))
             ->assertSessionHas('status', fn (string $message) => str_contains($message, '1 800 €')
-                && str_contains($message, '9 créneaux disponibles'));
+                && str_contains($message, '10 créneaux (disponibles ou en option)'));
 
         $conference->refresh();
         $this->assertSame(1800.0, $conference->currentPrice());
@@ -65,8 +65,9 @@ class ConferencePricingTest extends TestCase
         // Disponibles : nouveau tarif.
         $this->assertSame('1800.00', $this->slot('C3-2')->price_excl_tax);
         $this->assertSame('1800.00', $this->slot('C3-6')->price_excl_tax);
-        // Option / réservé / payé : prix convenu conservé.
-        $this->assertSame('1500.00', $this->slot('C2-1')->price_excl_tax);
+        // Option (pas encore vendue) : nouveau tarif.
+        $this->assertSame('1800.00', $this->slot('C2-1')->price_excl_tax);
+        // Réservé / payé : prix convenu conservé.
         $this->assertSame('1500.00', $this->slot('C2-2')->price_excl_tax);
         $this->assertSame('1500.00', $this->slot('C3-1')->price_excl_tax);
         // L'autre espace n'est pas touché.
@@ -173,6 +174,24 @@ class ConferencePricingTest extends TestCase
         $this->assertStringContainsString('1 750 € HT', SlotCatalog::rules('fr', Space::currentPrices())[0]);
         $this->assertStringContainsString('€1,750 excl. VAT', SlotCatalog::rules('en', Space::currentPrices())[0]);
         $this->assertStringContainsString('1 000 € HT', SlotCatalog::rules('fr', Space::currentPrices())[1]);
+    }
+
+    public function test_exhibitor_planning_has_one_tab_and_panel_per_day_and_valid_script_comments(): void
+    {
+        $this->seedSlots();
+
+        $html = $this->actingAs($this->exhibitor('ClimaTech')->user)
+            ->get(route('exhibitor.slots.index'))
+            ->assertOk()
+            ->getContent();
+
+        foreach (['2027-02-02', '2027-02-03', '2027-02-04'] as $day) {
+            $this->assertStringContainsString('data-day="'.$day.'"', $html);
+            $this->assertStringContainsString('data-day-panel="'.$day.'"', $html);
+        }
+
+        // Un commentaire « *// … * » cassait tout le script : les onglets de date ne répondaient plus.
+        $this->assertDoesNotMatchRegularExpression('/^\s*\*\/\//m', $html);
     }
 
     public function test_a_validated_reservation_can_still_be_modified_by_the_manager(): void

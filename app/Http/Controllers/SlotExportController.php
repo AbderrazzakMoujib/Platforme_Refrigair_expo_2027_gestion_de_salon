@@ -28,10 +28,15 @@ class SlotExportController extends Controller
             Gate::authorize('view', Slot::class);
         }
 
+        $slots = $exhibitorId !== null
+            // Exposant : uniquement ses propres créneaux, aucun autre créneau du planning.
+            ? Slot::query()->with(['space:id,type,name', 'exhibitor:id,company_name'])->where('exhibitor_id', $exhibitorId)->ordered()->get()
+            : $this->visibleSlots($request);
+
         $data = [
             'locale' => $locale,
-            'days' => $this->visibleSlots($request, $exhibitorId)
-                ->groupBy(fn (Slot $slot) => $slot->date->toDateString()),
+            'ownOnly' => $exhibitorId !== null,
+            'days' => $slots->groupBy(fn (Slot $slot) => $slot->date->toDateString()),
             'spaces' => Space::query()->orderBy('id')->get(),
             'rules' => SlotCatalog::rules($locale, Space::currentPrices()),
             'generatedAt' => now(),
@@ -42,10 +47,13 @@ class SlotExportController extends Controller
         // dompdf (barryvdh/laravel-dompdf) si installé ; sinon page HTML imprimable.
         if (class_exists(self::PDF_FACADE)) {
             $pdf = self::PDF_FACADE;
+            $filename = $exhibitorId !== null
+                ? "mes-creneaux-conferences-lounge-refrigair-2027-{$locale}.pdf"
+                : "programme-conferences-lounge-refrigair-2027-{$locale}.pdf";
 
             return $pdf::loadView('exports.slots-program', $data)
                 ->setPaper('a4', 'portrait')
-                ->download("programme-conferences-lounge-refrigair-2027-{$locale}.pdf");
+                ->download($filename);
         }
 
         return response()->view('exports.slots-program', ['printable' => true] + $data);
@@ -93,27 +101,23 @@ class SlotExportController extends Controller
     }
 
     /** Commercial exports have the same client visibility as the planning page. */
-    private function visibleSlots(Request $request, ?int $exhibitorId = null): \Illuminate\Support\Collection
+    private function visibleSlots(Request $request): \Illuminate\Support\Collection
     {
         $slots = Slot::query()
             ->with(['space:id,type,name', 'exhibitor:id,company_name,commercial_id'])
             ->ordered()
             ->get();
 
-        if ($request->user()->role !== UserRole::Commercial && $exhibitorId === null) {
+        if ($request->user()->role !== UserRole::Commercial) {
             return $slots;
         }
 
-        return $slots->each(function (Slot $slot) use ($request, $exhibitorId): void {
+        return $slots->each(function (Slot $slot) use ($request): void {
             $ownerId = $slot->exhibitor_id !== null
                 ? $slot->exhibitor?->commercial_id
                 : $slot->commercial_id;
 
-            $isOwnSlot = $exhibitorId !== null
-                ? (int) $slot->exhibitor_id === (int) $exhibitorId
-                : (int) $ownerId === (int) $request->user()->id;
-
-            if ($isOwnSlot) {
+            if ((int) $ownerId === (int) $request->user()->id) {
                 return;
             }
 

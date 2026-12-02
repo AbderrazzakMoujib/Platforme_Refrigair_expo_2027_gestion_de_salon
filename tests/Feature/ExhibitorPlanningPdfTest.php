@@ -51,6 +51,57 @@ class ExhibitorPlanningPdfTest extends TestCase
         }
     }
 
+    public function test_exhibitor_pdf_contains_only_their_own_slots(): void
+    {
+        $this->seedSlots();
+
+        $ownExhibitor = $this->exhibitor('Mon entreprise');
+        $otherExhibitor = $this->exhibitor('Autre entreprise');
+
+        $this->slot('C2-1')->update(['status' => SlotStatus::Reserved, 'exhibitor_id' => $ownExhibitor->id, 'title' => 'Mon intervention']);
+        $this->slot('L1-1')->update(['status' => SlotStatus::Paid, 'exhibitor_id' => $ownExhibitor->id]);
+        $this->slot('C2-2')->update(['status' => SlotStatus::Reserved, 'exhibitor_id' => $otherExhibitor->id]);
+        $this->slot('C2-6')->update(['status' => SlotStatus::Reserved, 'exhibitor_name' => 'FIRST THERM']);
+
+        $captured = null;
+        \Illuminate\Support\Facades\View::composer('exports.slots-program', function ($view) use (&$captured): void {
+            $captured = $view->getData();
+        });
+
+        $this->actingAs($ownExhibitor->user)
+            ->get(route('exhibitor.slots.export.pdf', 'fr'))
+            ->assertOk();
+
+        $this->assertTrue($captured['ownOnly']);
+        $this->assertSame(['C2-1', 'L1-1'], $captured['days']->flatten(1)->pluck('code')->sort()->values()->all());
+
+        // Le programme complet reste disponible pour les équipes internes.
+        $captured = null;
+        $this->actingAs($this->commercial())
+            ->get(route('commercial.slots.export.pdf', 'fr'))
+            ->assertOk();
+
+        $this->assertFalse($captured['ownOnly']);
+        $this->assertCount(23, $captured['days']->flatten(1));
+    }
+
+    public function test_exhibitor_without_slots_gets_an_empty_pdf_and_not_the_full_program(): void
+    {
+        $this->seedSlots();
+        $exhibitor = $this->exhibitor('Sans créneau');
+
+        $captured = null;
+        \Illuminate\Support\Facades\View::composer('exports.slots-program', function ($view) use (&$captured): void {
+            $captured = $view->getData();
+        });
+
+        $this->actingAs($exhibitor->user)
+            ->get(route('exhibitor.slots.export.pdf', 'en'))
+            ->assertOk();
+
+        $this->assertCount(0, $captured['days']);
+    }
+
     public function test_exhibitor_planning_page_links_to_the_program_and_guests_are_redirected_to_login(): void
     {
         $this->seedSlots();
@@ -63,7 +114,7 @@ class ExhibitorPlanningPdfTest extends TestCase
             ->get(route('exhibitor.slots.index'))
             ->assertOk()
             ->assertSee(route('exhibitor.slots.export.pdf', 'fr'))
-            ->assertSee('Programme PDF');
+            ->assertSee('Mes créneaux (PDF)');
 
         $this->actingAs($this->commercial())
             ->get(route('exhibitor.slots.export.pdf', 'fr'))

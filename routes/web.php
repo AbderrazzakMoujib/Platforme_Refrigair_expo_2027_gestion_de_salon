@@ -415,13 +415,29 @@ Route::middleware(['auth', 'role:responsable_conferences'])->prefix('responsable
         ->middleware('throttle:20,1')->name('reservations.store');
     Route::put('/planning/reservations/{slot}', [ResponsableConferenceController::class, 'updateReservation'])->whereNumber('slot')->name('reservations.update');
     Route::delete('/planning/reservations/{slot}', [ResponsableConferenceController::class, 'destroyReservation'])->whereNumber('slot')->name('reservations.destroy');
+    Route::patch('/planning/reservations/{slot}/confirmer', [ResponsableConferenceController::class, 'confirmOption'])->whereNumber('slot')->name('reservations.confirm');
     Route::put('/planning/tarifs/{space}', [ResponsableConferenceController::class, 'updatePrice'])->whereNumber('space')->middleware('throttle:20,1')->name('tariffs.update');
     Route::get('/demandes', [ResponsableConferenceController::class, 'requests'])->name('requests.index');
     Route::get('/reservations-confirmees', [ResponsableConferenceController::class, 'confirmed'])->name('confirmed');
     Route::patch('/demandes/{slotRequest}/accepter', [ResponsableConferenceController::class, 'accept'])->whereNumber('slotRequest')->name('requests.accept');
     Route::patch('/demandes/{slotRequest}/refuser', [ResponsableConferenceController::class, 'reject'])->whereNumber('slotRequest')->name('requests.reject');
     Route::delete('/demandes/{slotRequest}', [ResponsableConferenceController::class, 'cancelRequest'])->whereNumber('slotRequest')->name('requests.destroy');
+    Route::patch('/demandes/{slotRequest}/refuser-annulation', [ResponsableConferenceController::class, 'declineCancellation'])->whereNumber('slotRequest')->name('requests.cancellation.decline');
     Route::get('/historique', [ResponsableConferenceController::class, 'history'])->name('history');
+
+    // Programme : dépôt du PDF, extraction, relecture et publication.
+    Route::prefix('programme')->name('programme.')->controller(\App\Http\Controllers\ResponsableConferences\ProgrammeController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/deposer', 'create')->name('create');
+        Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+        Route::get('/{document}', 'edit')->whereNumber('document')->name('edit');
+        Route::put('/{document}', 'update')->whereNumber('document')->name('update');
+        Route::post('/{document}/remplacer', 'replace')->whereNumber('document')->middleware('throttle:10,1')->name('replace');
+        Route::post('/{document}/synchroniser', 'syncStatuses')->whereNumber('document')->name('sync');
+        Route::patch('/{document}/depublier', 'unpublish')->whereNumber('document')->name('unpublish');
+        Route::delete('/{document}', 'destroy')->whereNumber('document')->name('destroy');
+        Route::get('/{document}/pdf', 'download')->whereNumber('document')->name('download');
+    });
     Route::get('/profil', [ResponsableConferenceController::class, 'profile'])->name('profile');
     Route::put('/profil', [ResponsableConferenceController::class, 'updateProfile'])->name('profile.update');
     Route::get(
@@ -599,11 +615,18 @@ Route::middleware(['auth', 'role:exposant'])->group(function (): void {
     )->whereUuid('notification')
     ->name('exhibitor.notifications.open');
 
+    // Programme (lecture seule)
+    Route::get('/exposant/programme', [\App\Http\Controllers\Exposant\ProgrammeController::class, 'index'])->name('exhibitor.programme.index');
+    Route::get('/exposant/programme/{document}/pdf', [\App\Http\Controllers\Exposant\ProgrammeController::class, 'download'])->whereNumber('document')->name('exhibitor.programme.download');
+
     // Conférences & Lounge des Technologies
-    Route::get('/exposant/conferences', [\App\Http\Controllers\ExhibitorSlotController::class, 'index'])->name('exhibitor.slots.index');
+    Route::get('/exposant/conferences',[\App\Http\Controllers\ExhibitorSlotController::class, 'index'])->name('exhibitor.slots.index');
     // Ouverture directe / rechargement de l'URL du formulaire : retour à la page.
     Route::get('/exposant/conferences/demandes', fn () => redirect()->route('exhibitor.slots.index'));
     Route::post('/exposant/conferences/demandes',[\App\Http\Controllers\ExhibitorSlotController::class, 'store'])->middleware('throttle:10,1')->name('exhibitor.slots.request');
+    Route::patch('/exposant/conferences/demandes/{slotRequest}/annuler', [\App\Http\Controllers\ExhibitorSlotController::class, 'cancel'])->middleware('throttle:10,1')->whereNumber('slotRequest')->name('exhibitor.slots.request.cancel');
+    Route::post('/exposant/conferences/demandes/{slotRequest}/demande-annulation', [\App\Http\Controllers\ExhibitorSlotController::class, 'requestCancellation'])->middleware('throttle:10,1')->whereNumber('slotRequest')->name('exhibitor.slots.request.cancellation');
+    Route::put('/exposant/conferences/demandes/{slotRequest}/informations', [\App\Http\Controllers\ExhibitorSlotController::class, 'updateDetails'])->middleware('throttle:20,1')->whereNumber('slotRequest')->name('exhibitor.slots.request.details');
     Route::get('/exposant/conferences/programme-{locale}.pdf', [\App\Http\Controllers\SlotExportController::class, 'pdf'])
         ->whereIn('locale', ['fr', 'en'])->name('exhibitor.slots.export.pdf');
     Route::post('/exposant/conferences/creneaux/{slot}/support', [\App\Http\Controllers\ExhibitorSlotController::class, 'uploadSupport'])->middleware('throttle:10,1')->whereNumber('slot')->name('exhibitor.slots.support.store');

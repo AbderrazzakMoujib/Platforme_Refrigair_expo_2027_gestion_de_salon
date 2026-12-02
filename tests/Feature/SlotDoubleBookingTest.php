@@ -125,12 +125,16 @@ class SlotDoubleBookingTest extends TestCase
         $this->patch(route('responsable-conferences.requests.accept', $requests[0]), ['slot_id' => $slot->id])
             ->assertSessionHasNoErrors();
 
+        // L'autre demande, sans autre choix libre, est refusée automatiquement…
+        $this->assertSame(SlotRequestStatus::Rejected, $requests[1]->fresh()->status);
+        $this->assertStringContainsString('attribué', $requests[1]->fresh()->rejection_reason);
+
+        // …et ne peut donc plus être acceptée sur ce créneau.
         $this->patch(route('responsable-conferences.requests.accept', $requests[1]), ['slot_id' => $slot->id])
-            ->assertSessionHasErrorsIn('slot-request', 'slot_id');
+            ->assertForbidden();
 
         $this->assertSame($requests[0]->exhibitor_id, $slot->fresh()->exhibitor_id);
         $this->assertSame(SlotRequestStatus::Accepted, $requests[0]->fresh()->status);
-        $this->assertSame(SlotRequestStatus::Pending, $requests[1]->fresh()->status);
     }
 
     public function test_a_request_can_only_be_accepted_on_one_of_its_choices(): void

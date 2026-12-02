@@ -132,7 +132,8 @@ public function planning(): View
 {
     $spaces = Space::query()
         ->with('priceUpdater:id,name')
-        ->withCount(['slots as available_slots_count' => fn ($query) => $query->where('status', SlotStatus::Available->value)])
+        // Créneaux concernés par un changement de tarif : disponibles + options.
+        ->withCount(['slots as available_slots_count' => fn ($query) => $query->whereIn('status', [SlotStatus::Available->value, SlotStatus::Option->value])])
         ->orderBy('id')
         ->get();
 
@@ -146,12 +147,14 @@ public function planning(): View
         ->ordered()
         ->get();
 
-    $validatedSlotIds = SlotRequest::query()
+    // Créneau → demande acceptée (réservation validée), pour l'annuler depuis le planning.
+    $validatedRequests = SlotRequest::query()
         ->whereNotNull('assigned_slot_id')
         ->where('status', SlotRequestStatus::Accepted->value)
-        ->pluck('assigned_slot_id')
-        ->map(fn ($id) => (int) $id)
-        ->all();
+        ->get(['id', 'assigned_slot_id', 'cancellation_requested_at', 'cancellation_reason'])
+        ->keyBy(fn (SlotRequest $slotRequest) => (int) $slotRequest->assigned_slot_id);
+
+    $validatedSlotIds = $validatedRequests->keys()->map(fn ($id) => (int) $id)->all();
 
     // Réservations modifiables par le responsable : manuelles (sans commercial) ET validées.
     // Une réservation créée directement par un commercial reste gérée par ce commercial.
@@ -177,6 +180,7 @@ public function planning(): View
         'manualReservationIds' => $manualReservationIds,
         'editableReservationIds' => $editableReservationIds,
         'validatedSlotIds' => $validatedSlotIds,
+        'validatedRequests' => $validatedRequests,
     ]);
 }
 
@@ -203,7 +207,7 @@ public function updateReservation(UpdateManualReservationForm $request, Slot $sl
     return redirect()->route('responsable-conferences.planning')->with('status', "La réservation du créneau {$slot->code} a été mise à jour.");
 }
 
-/** Nouveau tarif HT d'un espace : appliqué aux créneaux disponibles uniquement. */
+/** Nouveau tarif HT d'un espace : appliqué aux créneaux disponibles et aux options. */
 public function updatePrice(UpdateSpacePriceForm $request, Space $space, SlotService $service): RedirectResponse
 {
     $price = (float) $request->validated('price_excl_tax');
@@ -212,13 +216,25 @@ public function updatePrice(UpdateSpacePriceForm $request, Space $space, SlotSer
     return redirect()
         ->route('responsable-conferences.planning')
         ->with('status', sprintf(
-            'Tarif « %s » mis à jour : %s HT. %d créneau%s disponible%s au nouveau tarif ; les réservations existantes gardent leur prix.',
+            'Tarif « %s » mis à jour : %s HT. %d créneau%s (disponibles ou en option) au nouveau tarif ; les réservations confirmées gardent leur prix.',
             $space->type->label(),
             Space::formatPrice($price),
             $updated,
-            $updated > 1 ? 'x' : '',
-            $updated > 1 ? 's' : ''
+            $updated > 1 ? 'x' : ''
         ));
+}
+
+/** Confirmer une option : Réservé ou Payé. */
+public function confirmOption(Request $request, Slot $slot, SlotService $service): RedirectResponse
+{
+    Gate::authorize('editReservation', $slot);
+    $data = $request->validate(['status' => ['required', Rule::in([SlotStatus::Reserved->value, SlotStatus::Paid->value])]]);
+
+    $slot = $service->confirmOption($slot, SlotStatus::from($data['status']), $request->user());
+
+    return redirect()
+        ->route('responsable-conferences.planning')
+        ->with('status', "Option confirmée : créneau {$slot->code} {$slot->status->label()} pour {$slot->holder_name}.");
 }
 
 public function destroyReservation(Request $request, Slot $slot, SlotService $service): RedirectResponse
@@ -238,7 +254,7 @@ public function requests(Request $request): View
     $filters = $request->validate([
         'status' => [
             'nullable',
-            Rule::in(['pending', 'accepted', 'rejected', 'cancelled', 'all']),
+            Rule::in(['pending', 'accepted', 'cancellation', 'rejected', 'cancelled', 'all']),
         ],
         'search' => ['nullable', 'string', 'max:150'],
         'type' => [
@@ -272,6 +288,10 @@ public function requests(Request $request): View
     $acceptedCount = (int) ($statusCounts['accepted'] ?? 0);
     $rejectedCount = (int) ($statusCounts['rejected'] ?? 0);
     $cancelledCount = (int) ($statusCounts['cancelled'] ?? 0);
+    $cancellationRequestCount = SlotRequest::query()
+        ->where('status', SlotRequestStatus::Accepted->value)
+        ->whereNotNull('cancellation_requested_at')
+        ->count();
 
     $totalCount = $pendingCount
         + $acceptedCount
@@ -294,7 +314,11 @@ public function requests(Request $request): View
             'processor:id,name',
         ]);
 
-    if ($status !== 'all') {
+    if ($status === 'cancellation') {
+        // Réservations acceptées dont l'exposant demande l'annulation.
+        $query->where('status', SlotRequestStatus::Accepted->value)
+            ->whereNotNull('cancellation_requested_at');
+    } elseif ($status !== 'all') {
         $query->where('status', $status);
     }
 
@@ -345,6 +369,7 @@ public function requests(Request $request): View
         'spaces' => $spaces,
         'pendingCount' => $pendingCount,
         'acceptedCount' => $acceptedCount,
+        'cancellationRequestCount' => $cancellationRequestCount,
         'rejectedCount' => $rejectedCount,
         'cancelledCount' => $cancelledCount,
         'totalCount' => $totalCount,
@@ -964,7 +989,18 @@ private function confirmedQuery(array $filters): Builder
 
         return back()->with('status', $wasAccepted
             ? 'La réservation a été annulée, son créneau libéré et la décision conservée dans l’historique.'
-            : 'La demande et sa conversation ont été supprimées. Les décisions déjà archivées restent dans l’historique.');
+            : 'La demande a été annulée. Elle reste visible dans l’historique et l’exposant est prévenu.');
+    }
+
+    /** Refus d'une demande d'annulation de l'exposant : la réservation est maintenue. */
+    public function declineCancellation(Request $request, SlotRequest $slotRequest, SlotService $service): RedirectResponse
+    {
+        Gate::authorize('declineCancellation', $slotRequest);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+
+        $service->declineCancellation($slotRequest, $request->user(), $data['note'] ?? null);
+
+        return back()->with('status', 'La demande d’annulation a été refusée : la réservation est maintenue et l’exposant est prévenu.');
     }
 
     public function profile(Request $request): View

@@ -7,6 +7,9 @@ use App\Enums\SpaceType;
 use App\Http\Requests\Slots\SubmitSlotRequestForm;
 use App\Http\Requests\Slots\UploadSlotSupportForm;
 use App\Models\Slot;
+use App\Models\SlotRequest;
+use App\Rules\MaxLines;
+use App\Services\ConferenceManagerNotificationService;
 use App\Services\SlotService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +25,10 @@ class ExhibitorSlotController extends Controller
     {
         $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
 
+        // Planning public : seulement les colonnes utiles. Le titulaire, le titre
+        // et les contacts des autres créneaux ne sont jamais chargés.
         $allSlots = Slot::query()
+            ->select(['id', 'space_id', 'code', 'date', 'start_time', 'end_time', 'status'])
             ->with('space:id,type')
             ->ordered()
             ->get();
@@ -64,8 +70,22 @@ class ExhibitorSlotController extends Controller
             $selectedConference->load('conferenceMessages.sender:id,name,role,profile_photo');
         }
 
+        $mySlots = $exhibitor->slots()->with('space:id,type')->ordered()->get();
+
+        // Créneaux attribués directement par l'organisation (Responsable / commercial),
+        // sans demande acceptée : ils doivent aussi apparaître dans « Mes réservations ».
+        $requestSlotIds = $myRequests
+            ->where('status', SlotRequestStatus::Accepted)
+            ->pluck('assigned_slot_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $directSlots = $mySlots
+            ->filter(fn (Slot $slot) => $slot->status->isTaken() && ! in_array((int) $slot->id, $requestSlotIds, true))
+            ->values();
+
         // Planning visuel : type d'espace → jour → créneaux.
-        // Les noms des autres exposants ne sont jamais envoyés à la vue.
         $planning = collect(SpaceType::cases())->mapWithKeys(fn (SpaceType $type) => [
             $type->value => $allSlots
                 ->filter(fn (Slot $slot) => $slot->space->type === $type)
@@ -75,7 +95,8 @@ class ExhibitorSlotController extends Controller
         return view('exhibitor.slots.index', [
             'user' => $request->user(),
             'exhibitor' => $exhibitor,
-            'mySlots' => $exhibitor->slots()->with('space:id,type')->ordered()->get(),
+            'mySlots' => $mySlots,
+            'directSlots' => $directSlots,
             'myRequests' => $myRequests,
             'confirmedRequests' => $confirmedRequests,
             'selectedConference' => $selectedConference,
@@ -95,54 +116,92 @@ class ExhibitorSlotController extends Controller
     {
         $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
 
-        
-$slotRequest = $exhibitor->slotRequests()->create(
-    $request->validated() + [
-        'status' => SlotRequestStatus::Pending,
-    ]
-);
+        $slotRequest = $exhibitor->slotRequests()->create(
+            $request->validated() + ['status' => SlotRequestStatus::Pending]
+        );
 
-app(
-    \App\Services\ConferenceManagerNotificationService::class
-)->newRequest($slotRequest);
-
+        app(ConferenceManagerNotificationService::class)->newRequest($slotRequest);
 
         return redirect()
             ->route('exhibitor.slots.index')
             ->with('status', 'Votre demande a bien été envoyée. Vous recevrez une confirmation dès qu\'un créneau vous sera attribué.');
     }
 
-    public function uploadSupport(
-    UploadSlotSupportForm $request,
-    Slot $slot,
-    SlotService $service
-): RedirectResponse {
-    Gate::authorize('uploadSupport', $slot);
+    /** Annulation par l'exposant d'une demande encore en attente. */
+    public function cancel(Request $request, SlotRequest $slotRequest, SlotService $service): RedirectResponse
+    {
+        Gate::authorize('cancelOwn', $slotRequest);
 
-    // Les réservations gérées par le Responsable
-    // passent obligatoirement par le workflow de validation.
-    $conferenceRequest = \App\Models\SlotRequest::query()
-        ->where('assigned_slot_id', $slot->id)
-        ->where('status', SlotRequestStatus::Accepted)
-        ->first();
+        $slotRequest = $service->cancelOwnRequest($slotRequest, $request->user());
 
-    if ($conferenceRequest) {
-        return redirect()->route(
-            'exhibitor.conferences.collaboration.show',
-            $conferenceRequest
-        )->with(
-            'status',
-            'Veuillez envoyer votre support depuis le suivi de votre conférence.'
-        );
+        app(ConferenceManagerNotificationService::class)->cancelledByExhibitor($slotRequest);
+
+        return redirect()
+            ->route('exhibitor.slots.index')
+            ->with('status', 'Votre demande DEM-'.str_pad((string) $slotRequest->id, 4, '0', STR_PAD_LEFT).' a été annulée.');
     }
 
-    $service->storeSupport($slot, $request->file('support'), $request->user());
+    /** Réservation acceptée : l'exposant envoie une demande d'annulation au Responsable. */
+    public function requestCancellation(Request $request, SlotRequest $slotRequest, SlotService $service): RedirectResponse
+    {
+        Gate::authorize('requestCancellation', $slotRequest);
 
-    return back()->with(
-        'status',
-        "Support envoyé pour le créneau {$slot->code}."
-    );
-}
+        $data = $request->validateWithBag('cancellation', [
+            'cancellation_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [], ['cancellation_reason' => 'motif de l’annulation']);
+
+        $service->requestCancellation($slotRequest, $request->user(), $data['cancellation_reason']);
+
+        return redirect()
+            ->route('exhibitor.slots.index', ['conference' => $slotRequest->id])
+            ->withFragment('conference-followup')
+            ->with('status', 'Votre demande d’annulation a été envoyée au Responsable Conférences. Votre réservation reste active jusqu’à sa décision.');
+    }
+
+    /** Réservation acceptée : l'exposant complète le titre, le résumé et les intervenants. */
+    public function updateDetails(Request $request, SlotRequest $slotRequest, SlotService $service): RedirectResponse
+    {
+        Gate::authorize('updateDetails', $slotRequest);
+
+        $data = $request->validateWithBag('details', [
+            'title' => ['required', 'string', 'max:150'],
+            'summary' => ['required', 'string', 'max:800', new MaxLines(5)],
+            'speakers' => ['required', 'string', 'max:500'],
+        ], [], [
+            'title' => 'titre',
+            'summary' => 'résumé',
+            'speakers' => 'intervenants',
+        ]);
+
+        $service->updateRequestDetails($slotRequest, $data, $request->user());
+
+        return redirect()
+            ->route('exhibitor.slots.index', ['conference' => $slotRequest->id])
+            ->withFragment('conference-followup')
+            ->with('status', 'Les informations de votre intervention ont été enregistrées.');
+    }
+
+    public function uploadSupport(UploadSlotSupportForm $request, Slot $slot, SlotService $service): RedirectResponse
+    {
+        Gate::authorize('uploadSupport', $slot);
+
+        // Les réservations issues d'une demande acceptée passent
+        // obligatoirement par le suivi de la conférence (workflow de validation).
+        $conferenceRequest = SlotRequest::query()
+            ->where('assigned_slot_id', $slot->id)
+            ->where('status', SlotRequestStatus::Accepted)
+            ->first();
+
+        if ($conferenceRequest) {
+            return redirect()
+                ->route('exhibitor.conferences.collaboration.show', $conferenceRequest)
+                ->with('status', 'Veuillez envoyer votre support depuis le suivi de votre conférence.');
+        }
+
+        $service->storeSupport($slot, $request->file('support'), $request->user());
+
+        return back()->with('status', "Support envoyé pour le créneau {$slot->code}.");
+    }
 
     public function downloadSupport(Request $request, Slot $slot): StreamedResponse
     {

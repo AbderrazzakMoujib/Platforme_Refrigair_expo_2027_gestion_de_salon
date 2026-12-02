@@ -73,6 +73,12 @@
             ),
         ],
         [
+            'label' => 'Programme',
+            'icon' => 'programme',
+            'url' => route('exhibitor.programme.index'),
+            'active' => request()->routeIs('exhibitor.programme.*'),
+        ],
+        [
             'label' => 'Assistance',
             'icon' => 'headset',
             'url' => route('exhibitor.support.index'),
@@ -175,6 +181,11 @@
             '<rect x="3" y="5" width="18" height="16" rx="2"/>',
             '<path d="M16 3v4M8 3v4M3 10h18"/>',
             '<path d="M8 14h3M8 17h6"/>',
+        ],
+        'programme' => [
+            '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>',
+            '<path d="M14 2v6h6"/>',
+            '<path d="M8 13h8M8 17h5"/>',
         ],
         'headset' => [
             '<path d="M4 12a8 8 0 0 1 16 0v5a3 3 0 0 1-3 3h-2v-7h5"/>',

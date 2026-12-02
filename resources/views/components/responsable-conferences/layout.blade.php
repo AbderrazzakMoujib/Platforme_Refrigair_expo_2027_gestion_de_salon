@@ -24,6 +24,11 @@
             'icon' => 'clipboard-check',
         ],
         [
+            'label' => 'Programme',
+            'route' => 'responsable-conferences.programme.index',
+            'icon' => 'file-pdf',
+        ],
+        [
             'label' => 'Historique des décisions',
             'route' => 'responsable-conferences.history',
             'icon' => 'chart',

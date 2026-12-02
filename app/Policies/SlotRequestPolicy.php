@@ -38,12 +38,52 @@ class SlotRequestPolicy
             && $slotRequest->status === SlotRequestStatus::Pending;
     }
 
-    /** Le responsable peut archiver toute demande, en l'annulant si déjà traitée. */
+    /**
+     * Le responsable annule une demande en attente ou une réservation acceptée.
+     * Une demande refusée ou déjà annulée est close : rien à annuler.
+     */
     public function cancel(User $user, SlotRequest $slotRequest): bool
     {
         return $user->role === UserRole::ResponsableConferences
             && $user->is_active
-            && $slotRequest->status !== SlotRequestStatus::Cancelled;
+            && in_array($slotRequest->status, [SlotRequestStatus::Pending, SlotRequestStatus::Accepted], true);
+    }
+
+    /** L'exposant peut annuler sa propre demande tant qu'elle n'a pas été traitée. */
+    public function cancelOwn(User $user, SlotRequest $slotRequest): bool
+    {
+        return $user->role === UserRole::Exposant
+            && $user->is_active
+            && $slotRequest->status === SlotRequestStatus::Pending
+            && $user->exhibitorProfile()->whereKey($slotRequest->exhibitor_id)->exists();
+    }
+
+    /** Réservation déjà acceptée : l'exposant ne peut que demander l'annulation au Responsable. */
+    public function requestCancellation(User $user, SlotRequest $slotRequest): bool
+    {
+        return $user->role === UserRole::Exposant
+            && $user->is_active
+            && $slotRequest->status === SlotRequestStatus::Accepted
+            && $slotRequest->cancellation_requested_at === null
+            && $user->exhibitorProfile()->whereKey($slotRequest->exhibitor_id)->exists();
+    }
+
+    /** Réservation acceptée : l'exposant complète / corrige le titre, le résumé et les intervenants. */
+    public function updateDetails(User $user, SlotRequest $slotRequest): bool
+    {
+        return $user->role === UserRole::Exposant
+            && $user->is_active
+            && $slotRequest->status === SlotRequestStatus::Accepted
+            && $slotRequest->assigned_slot_id !== null
+            && $user->exhibitorProfile()->whereKey($slotRequest->exhibitor_id)->exists();
+    }
+
+    /** Le Responsable refuse une demande d'annulation : la réservation est maintenue. */
+    public function declineCancellation(User $user, SlotRequest $slotRequest): bool
+    {
+        return $user->role === UserRole::ResponsableConferences
+            && $user->is_active
+            && $slotRequest->hasPendingCancellation();
     }
 
     public function viewOwn(User $user, SlotRequest $slotRequest): bool

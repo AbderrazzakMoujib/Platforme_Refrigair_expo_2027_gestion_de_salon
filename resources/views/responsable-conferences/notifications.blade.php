@@ -196,6 +196,12 @@
                         <option value="conference_rejected" @selected($selectedType === 'conference_rejected')>
                             Refus
                         </option>
+                        <option value="conference_cancelled" @selected($selectedType === 'conference_cancelled')>
+                            Annulations par l’exposant
+                        </option>
+                        <option value="conference_cancellation_request" @selected($selectedType === 'conference_cancellation_request')>
+                            Demandes d’annulation
+                        </option>
 
                         <option value="conference_message"
     @selected($selectedType === 'conference_message')>
@@ -270,6 +276,14 @@
                         ],
                         'conference_rejected' => [
                             'bg-red-100 text-red-600',
+                            'inbox',
+                        ],
+                        'conference_cancelled' => [
+                            'bg-slate-200 text-slate-700',
+                            'inbox',
+                        ],
+                        'conference_cancellation_request' => [
+                            'bg-amber-100 text-amber-700',
                             'inbox',
                         ],
                         default => [

@@ -16,6 +16,12 @@
             'icon' => 'clipboard-check',
         ],
         [
+            'key' => 'cancellation',
+            'label' => 'Annulations demandées',
+            'count' => $cancellationRequestCount ?? 0,
+            'icon' => 'inbox',
+        ],
+        [
             'key' => 'rejected',
             'label' => 'Refusées',
             'count' => $rejectedCount,
@@ -507,6 +513,14 @@
 
                                     {{ $slotRequest->status->label() }}
                                 </span>
+
+                                @if($slotRequest->hasPendingCancellation())
+                                    <div class="mt-2 max-w-56 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+                                        <p class="font-bold">Annulation demandée par l’exposant</p>
+                                        <p class="mt-0.5 text-amber-700">le {{ $slotRequest->cancellation_requested_at->format('d/m/Y H:i') }}</p>
+                                        <p class="mt-1 line-clamp-3 break-words">« {{ $slotRequest->cancellation_reason }} »</p>
+                                    </div>
+                                @endif
                             </td>
 
                             {{-- ACTIONS --}}
@@ -534,12 +548,24 @@
 
                                     @endif
 
-                                    @if($slotRequest->status !== \App\Enums\SlotRequestStatus::Cancelled)
-                                        <form method="POST" action="{{ route('responsable-conferences.requests.destroy', $slotRequest) }}" onsubmit="return confirm('Une réservation acceptée sera annulée avec son historique conservé. Sinon, la demande et sa conversation seront supprimées. Confirmer ?');">
+                                    @if(in_array($slotRequest->status, [\App\Enums\SlotRequestStatus::Pending, \App\Enums\SlotRequestStatus::Accepted], true))
+                                        <form method="POST" action="{{ route('responsable-conferences.requests.destroy', $slotRequest) }}" onsubmit="return confirm('{{ $slotRequest->status === \App\Enums\SlotRequestStatus::Accepted ? 'La réservation sera annulée et son créneau libéré.' : 'La demande sera annulée.' }} Elle reste dans l’historique et l’exposant est prévenu. Confirmer ?');">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50">
-                                                {{ $slotRequest->status === \App\Enums\SlotRequestStatus::Accepted ? 'Annuler la réservation' : 'Supprimer la demande' }}
+                                                {{ $slotRequest->hasPendingCancellation()
+                                                    ? 'Confirmer l’annulation'
+                                                    : ($slotRequest->status === \App\Enums\SlotRequestStatus::Accepted ? 'Annuler la réservation' : 'Annuler la demande') }}
+                                            </button>
+                                        </form>
+                                    @endif
+
+                                    @if($slotRequest->hasPendingCancellation())
+                                        <form method="POST" action="{{ route('responsable-conferences.requests.cancellation.decline', $slotRequest) }}" onsubmit="return confirm('Refuser l’annulation et maintenir la réservation ?');">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50">
+                                                Maintenir la réservation
                                             </button>
                                         </form>
                                     @endif
