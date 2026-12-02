@@ -1,5 +1,6 @@
 @php
     $en = $locale === 'en';
+    $ownOnly = $ownOnly ?? false;
     $allSlots = $days->flatten(1);
     $totalSlots = $allSlots->count();
     $bookedSlots = $allSlots->filter(fn ($slot) => $slot->status->isTaken())->count();
@@ -89,7 +90,7 @@
                 @endif
             </td>
             <td style="padding-left: 14px">
-                <h1>{{ $t['title'] }}</h1>
+                <h1>{{ $ownOnly ? ($en ? 'My time slots' : 'Mes créneaux') . ' · ' : '' }}{{ $t['title'] }}</h1>
                 <p class="subtitle">{{ $t['subtitle'] }}</p>
             </td>
             <td class="document-meta">
@@ -99,13 +100,29 @@
         </tr>
     </table>
 
-    <table class="summary" aria-label="Planning summary">
-        <tr>
-            <td><strong>{{ $totalSlots }}</strong><br>{{ $en ? 'Total time slots' : 'Créneaux au total' }}</td>
-            <td><strong>{{ $bookedSlots }}</strong><br>{{ $en ? 'Booked' : 'Réservés / options' }}</td>
-            <td><strong>{{ $availableSlots }}</strong><br>{{ $en ? 'Available' : 'Disponibles' }}</td>
-        </tr>
-    </table>
+    @if ($ownOnly)
+        <table class="summary" aria-label="My time slots summary">
+            <tr>
+                <td><strong>{{ $totalSlots }}</strong><br>{{ $en ? 'My time slots' : 'Mes créneaux' }}</td>
+                <td><strong>{{ $allSlots->filter(fn ($slot) => $slot->space->type->value === 'conference')->count() }}</strong><br>{{ $en ? 'Conferences' : 'Conférences' }}</td>
+                <td><strong>{{ $allSlots->filter(fn ($slot) => $slot->space->type->value === 'lounge')->count() }}</strong><br>{{ $en ? 'Technology Lounge' : 'Lounge des Technologies' }}</td>
+            </tr>
+        </table>
+
+        @if ($totalSlots === 0)
+            <p class="muted" style="font-size: 11px; margin: 18px 0;">
+                {{ $en ? 'You do not have any conference or lounge time slot yet.' : 'Vous n’avez encore aucun créneau de conférence ou de lounge.' }}
+            </p>
+        @endif
+    @else
+        <table class="summary" aria-label="Planning summary">
+            <tr>
+                <td><strong>{{ $totalSlots }}</strong><br>{{ $en ? 'Total time slots' : 'Créneaux au total' }}</td>
+                <td><strong>{{ $bookedSlots }}</strong><br>{{ $en ? 'Booked' : 'Réservés / options' }}</td>
+                <td><strong>{{ $availableSlots }}</strong><br>{{ $en ? 'Available' : 'Disponibles' }}</td>
+            </tr>
+        </table>
+    @endif
 
     @foreach ($days as $date => $slots)
         @php $day = \Illuminate\Support\Carbon::parse($date)->locale($locale); @endphp
@@ -126,7 +143,7 @@
             <tbody>
                 @foreach ($slots->groupBy('space_id') as $spaceSlots)
                     @foreach ($spaceSlots->values() as $index => $slot)
-                        @if ($index > 0 && $spaceSlots->values()[$index - 1]->end_label !== $slot->start_label)
+                        @if (! $ownOnly && $index > 0 && $spaceSlots->values()[$index - 1]->end_label !== $slot->start_label)
                             <tr class="break">
                                 <td colspan="6">{{ $en ? 'Break' : 'Pause' }} {{ $spaceSlots->values()[$index - 1]->end_label }} – {{ $slot->start_label }}</td>
                             </tr>
@@ -145,7 +162,7 @@
                                     <span class="muted">—</span>
                                 @endif
                             </td>
-                            <td class="{{ $slot->status->isTaken() ? 'booked' : 'available' }}">{{ $slot->status->publicLabel($locale) }}</td>
+                            <td class="{{ $slot->status->isTaken() ? 'booked' : 'available' }}">{{ $ownOnly ? ($en ? ucfirst($slot->status->value) : $slot->status->label()) : $slot->status->publicLabel($locale) }}</td>
                             <td class="price">{{ $price($slot->price_excl_tax) }}</td>
                         </tr>
                     @endforeach

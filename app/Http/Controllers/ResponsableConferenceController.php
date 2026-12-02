@@ -7,6 +7,7 @@ use App\Http\Requests\Slots\AcceptSlotRequestForm;
 use App\Http\Requests\Slots\RejectSlotRequestForm;
 use App\Http\Requests\Slots\UpdateSlotForm;
 use App\Http\Requests\Slots\UpdateManualReservationForm;
+use App\Http\Requests\Slots\UpdateSpacePriceForm;
 use App\Models\Slot;
 use App\Models\SlotRequest;
 use App\Models\SlotRequestDecision;
@@ -130,6 +131,9 @@ public function dashboard(): View
 public function planning(): View
 {
     $spaces = Space::query()
+        ->with('priceUpdater:id,name')
+        // Créneaux concernés par un changement de tarif : disponibles + options.
+        ->withCount(['slots as available_slots_count' => fn ($query) => $query->whereIn('status', [SlotStatus::Available->value, SlotStatus::Option->value])])
         ->orderBy('id')
         ->get();
 
@@ -142,13 +146,29 @@ public function planning(): View
         ])
         ->ordered()
         ->get();
-    $manualReservationIds = Slot::query()
-        ->whereNull('commercial_id')
-        ->whereIn('status', [SlotStatus::Option->value, SlotStatus::Reserved->value, SlotStatus::Paid->value])
-        ->whereNotIn('id', SlotRequest::query()
-            ->select('assigned_slot_id')
-            ->whereNotNull('assigned_slot_id')
-            ->where('status', SlotRequestStatus::Accepted->value))
+
+    // Créneau → demande acceptée (réservation validée), pour l'annuler depuis le planning.
+    $validatedRequests = SlotRequest::query()
+        ->whereNotNull('assigned_slot_id')
+        ->where('status', SlotRequestStatus::Accepted->value)
+        ->get(['id', 'assigned_slot_id', 'cancellation_requested_at', 'cancellation_reason'])
+        ->keyBy(fn (SlotRequest $slotRequest) => (int) $slotRequest->assigned_slot_id);
+
+    $validatedSlotIds = $validatedRequests->keys()->map(fn ($id) => (int) $id)->all();
+
+    // Réservations modifiables par le responsable : manuelles (sans commercial) ET validées.
+    // Une réservation créée directement par un commercial reste gérée par ce commercial.
+    $editableReservationIds = $slots
+        ->filter(fn (Slot $slot) => $slot->status->isTaken()
+            && ($slot->commercial_id === null || in_array($slot->id, $validatedSlotIds, true)))
+        ->pluck('id')
+        ->all();
+
+    // Suppression directe : uniquement les réservations manuelles (une réservation validée s'annule depuis les demandes).
+    $manualReservationIds = $slots
+        ->filter(fn (Slot $slot) => $slot->status->isTaken()
+            && $slot->commercial_id === null
+            && ! in_array($slot->id, $validatedSlotIds, true))
         ->pluck('id')
         ->all();
 
@@ -158,6 +178,9 @@ public function planning(): View
         'exhibitors' => \App\Models\Exhibitor::query()->orderBy('company_name')->get(['id', 'company_name']),
         'statuses' => SlotStatus::cases(),
         'manualReservationIds' => $manualReservationIds,
+        'editableReservationIds' => $editableReservationIds,
+        'validatedSlotIds' => $validatedSlotIds,
+        'validatedRequests' => $validatedRequests,
     ]);
 }
 
@@ -179,9 +202,39 @@ public function storeReservation(UpdateSlotForm $request, SlotService $service):
 
 public function updateReservation(UpdateManualReservationForm $request, Slot $slot, SlotService $service): RedirectResponse
 {
-    $service->updateManualReservation($slot, $request->validated(), $request->user());
+    $slot = $service->updateManualReservation($slot, $request->validated(), $request->user());
 
-    return redirect()->route('responsable-conferences.planning')->with('status', 'La réservation a été mise à jour.');
+    return redirect()->route('responsable-conferences.planning')->with('status', "La réservation du créneau {$slot->code} a été mise à jour.");
+}
+
+/** Nouveau tarif HT d'un espace : appliqué aux créneaux disponibles et aux options. */
+public function updatePrice(UpdateSpacePriceForm $request, Space $space, SlotService $service): RedirectResponse
+{
+    $price = (float) $request->validated('price_excl_tax');
+    $updated = $service->updateSpacePrice($space, $price, $request->user());
+
+    return redirect()
+        ->route('responsable-conferences.planning')
+        ->with('status', sprintf(
+            'Tarif « %s » mis à jour : %s HT. %d créneau%s (disponibles ou en option) au nouveau tarif ; les réservations confirmées gardent leur prix.',
+            $space->type->label(),
+            Space::formatPrice($price),
+            $updated,
+            $updated > 1 ? 'x' : ''
+        ));
+}
+
+/** Confirmer une option : Réservé ou Payé. */
+public function confirmOption(Request $request, Slot $slot, SlotService $service): RedirectResponse
+{
+    Gate::authorize('editReservation', $slot);
+    $data = $request->validate(['status' => ['required', Rule::in([SlotStatus::Reserved->value, SlotStatus::Paid->value])]]);
+
+    $slot = $service->confirmOption($slot, SlotStatus::from($data['status']), $request->user());
+
+    return redirect()
+        ->route('responsable-conferences.planning')
+        ->with('status', "Option confirmée : créneau {$slot->code} {$slot->status->label()} pour {$slot->holder_name}.");
 }
 
 public function destroyReservation(Request $request, Slot $slot, SlotService $service): RedirectResponse
@@ -201,7 +254,7 @@ public function requests(Request $request): View
     $filters = $request->validate([
         'status' => [
             'nullable',
-            Rule::in(['pending', 'accepted', 'rejected', 'cancelled', 'all']),
+            Rule::in(['pending', 'accepted', 'cancellation', 'rejected', 'cancelled', 'all']),
         ],
         'search' => ['nullable', 'string', 'max:150'],
         'type' => [
@@ -235,6 +288,10 @@ public function requests(Request $request): View
     $acceptedCount = (int) ($statusCounts['accepted'] ?? 0);
     $rejectedCount = (int) ($statusCounts['rejected'] ?? 0);
     $cancelledCount = (int) ($statusCounts['cancelled'] ?? 0);
+    $cancellationRequestCount = SlotRequest::query()
+        ->where('status', SlotRequestStatus::Accepted->value)
+        ->whereNotNull('cancellation_requested_at')
+        ->count();
 
     $totalCount = $pendingCount
         + $acceptedCount
@@ -257,7 +314,11 @@ public function requests(Request $request): View
             'processor:id,name',
         ]);
 
-    if ($status !== 'all') {
+    if ($status === 'cancellation') {
+        // Réservations acceptées dont l'exposant demande l'annulation.
+        $query->where('status', SlotRequestStatus::Accepted->value)
+            ->whereNotNull('cancellation_requested_at');
+    } elseif ($status !== 'all') {
         $query->where('status', $status);
     }
 
@@ -308,6 +369,7 @@ public function requests(Request $request): View
         'spaces' => $spaces,
         'pendingCount' => $pendingCount,
         'acceptedCount' => $acceptedCount,
+        'cancellationRequestCount' => $cancellationRequestCount,
         'rejectedCount' => $rejectedCount,
         'cancelledCount' => $cancelledCount,
         'totalCount' => $totalCount,
@@ -567,41 +629,36 @@ public function confirmed(Request $request): View
 
     $filters = $this->confirmedFilters($request);
 
-    $baseQuery = SlotRequestDecision::query()
-        ->where('decision', SlotRequestStatus::Accepted->value);
+    // Statistiques globales (indépendantes des filtres) :
+    // demandes acceptées + réservations directes du planning.
+    $allRows = $this->confirmedRows([]);
 
-    $totalConfirmed = (clone $baseQuery)->count();
-
-    $conferenceCount = (clone $baseQuery)
-        ->where('request_type', 'conference')
+    $totalConfirmed = $allRows->count();
+    $conferenceCount = $allRows->where('request_type', 'conference')->count();
+    $loungeCount = $allRows->where('request_type', 'lounge')->count();
+    $companiesCount = $allRows
+        ->map(fn ($row) => $row->exhibitor_id
+            ? 'id:'.$row->exhibitor_id
+            : 'nom:'.mb_strtolower(trim((string) $row->exhibitor_name)))
+        ->filter(fn (string $key) => $key !== 'nom:')
+        ->unique()
         ->count();
-
-    $loungeCount = (clone $baseQuery)
-        ->where('request_type', 'lounge')
-        ->count();
-
-    $companiesCount = (clone $baseQuery)
-        ->whereNotNull('exhibitor_id')
-        ->distinct()
-        ->count('exhibitor_id');
 
     $spaces = Space::query()
         ->orderBy('name')
         ->get();
 
-    $confirmations = $this->confirmedQuery($filters)
-        ->with([
-            'request.exhibitor',
-            'request.exhibitor.commercial',
-            'assignedSlot.space',
-            'assignedSlot.exhibitor',
-            'assignedSlot.exhibitor.commercial',
-            'assignedSlot.commercial',
-        ])
-        ->orderByDesc('processed_at')
-        ->orderByDesc('id')
-        ->paginate(10)
-        ->withQueryString();
+    $rows = $this->confirmedRows($filters);
+    $page = max(1, (int) $request->query('page', 1));
+    $perPage = 10;
+
+    $confirmations = new \Illuminate\Pagination\LengthAwarePaginator(
+        $rows->forPage($page, $perPage)->values(),
+        $rows->count(),
+        $perPage,
+        $page,
+        ['path' => $request->url(), 'query' => $request->query()]
+    );
 
     return view('responsable-conferences.confirmed', [
         'confirmations' => $confirmations,
@@ -643,16 +700,13 @@ public function exportConfirmed(Request $request): StreamedResponse
                 'Commercial',
                 'Validé par',
                 'Date validation',
+                'Source',
             ], ';');
 
-            $this->confirmedQuery($filters)
-                ->with([
-                    'request.exhibitor.commercial',
-                    'assignedSlot.space',
-                    'assignedSlot.commercial',
-                ])
-                ->orderBy('id')
-                ->chunkById(200, function ($items) use ($output) {
+            $this->confirmedRows($filters)
+                ->sortBy(fn ($row) => $row->processed_at?->getTimestamp() ?? 0)
+                ->chunk(200)
+                ->each(function ($items) use ($output) {
                     foreach ($items as $item) {
                         $slot = $item->assignedSlot;
 
@@ -660,11 +714,12 @@ public function exportConfirmed(Request $request): StreamedResponse
                             ?->exhibitor
                             ?->commercial
                             ?->name
+                            ?? $slot?->exhibitor?->commercial?->name
                             ?? $slot?->commercial?->name
                             ?? '';
 
                         $values = [
-                            'RC-' . $item->id,
+                            ltrim($item->reference, '#'),
                             $item->exhibitor_name,
                             $item->request_title,
                             $item->request_type,
@@ -677,6 +732,7 @@ public function exportConfirmed(Request $request): StreamedResponse
                             $commercial,
                             $item->processor_name,
                             $item->processed_at?->format('d/m/Y H:i'),
+                            $item->source_label,
                         ];
 
                         // Évite l'interprétation de formules dans Excel.
@@ -707,6 +763,112 @@ public function exportConfirmed(Request $request): StreamedResponse
     );
 }
 
+/**
+ * Liste des réservations confirmées, toutes sources confondues, triée de la plus récente à la plus ancienne :
+ * - #RC : demandes d'exposants acceptées (journal des décisions) ;
+ * - #RD : réservations directes du planning (réservées ou payées), créées par le
+ *         Responsable, un commercial ou reprises des données initiales.
+ *
+ * Chaque ligne expose les mêmes propriétés pour la vue et l'export.
+ */
+private function confirmedRows(array $filters): \Illuminate\Support\Collection
+{
+    $decisions = $this->confirmedQuery($filters)
+        ->with([
+            'request.exhibitor',
+            'request.exhibitor.commercial',
+            'assignedSlot.space',
+            'assignedSlot.exhibitor',
+            'assignedSlot.exhibitor.commercial',
+            'assignedSlot.commercial',
+        ])
+        ->get()
+        ->map(fn (SlotRequestDecision $decision) => (object) [
+            'key' => 'rc-'.$decision->id,
+            'reference' => '#RC-'.str_pad((string) $decision->id, 4, '0', STR_PAD_LEFT),
+            'source' => 'request',
+            'source_label' => 'Demande acceptée',
+            'request' => $decision->request,
+            'assignedSlot' => $decision->assignedSlot,
+            'exhibitor_id' => $decision->exhibitor_id,
+            'exhibitor_name' => $decision->exhibitor_name,
+            'request_title' => $decision->request_title,
+            'request_type' => $decision->request_type,
+            'processor_name' => $decision->processor_name,
+            'processed_at' => $decision->processed_at,
+        ]);
+
+    $direct = $this->directReservationsQuery($filters)
+        ->with(['space', 'exhibitor.commercial', 'commercial:id,name', 'creator:id,name'])
+        ->get()
+        ->map(fn (Slot $slot) => (object) [
+            'key' => 'rd-'.$slot->id,
+            'reference' => '#RD-'.str_pad((string) $slot->id, 4, '0', STR_PAD_LEFT),
+            'source' => 'direct',
+            'source_label' => 'Réservation directe',
+            'request' => null,
+            'assignedSlot' => $slot,
+            'exhibitor_id' => $slot->exhibitor_id,
+            'exhibitor_name' => $slot->holder_name,
+            'request_title' => $slot->title ?: 'Sujet non renseigné',
+            'request_type' => $slot->space?->type?->value,
+            'processor_name' => $slot->creator?->name
+                ?? $slot->commercial?->name
+                ?? 'Planning (réservation existante)',
+            'processed_at' => $slot->updated_at,
+        ]);
+
+    return $decisions
+        ->concat($direct)
+        ->sortByDesc(fn ($row) => sprintf('%012d-%s', $row->processed_at?->getTimestamp() ?? 0, $row->key))
+        ->values();
+}
+
+/** Créneaux réservés ou payés qui ne viennent pas d'une demande acceptée (réservations directes). */
+private function directReservationsQuery(array $filters): Builder
+{
+    $query = Slot::query()
+        ->whereIn('status', [SlotStatus::Reserved->value, SlotStatus::Paid->value])
+        ->whereNotIn('id', SlotRequest::query()
+            ->select('assigned_slot_id')
+            ->whereNotNull('assigned_slot_id')
+            ->where('status', SlotRequestStatus::Accepted->value));
+
+    $search = trim($filters['search'] ?? '');
+
+    if ($search !== '') {
+        $query->where(function (Builder $q) use ($search) {
+            $q->where('exhibitor_name', 'like', "%{$search}%")
+                ->orWhere('title', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%")
+                ->orWhereHas('exhibitor', fn ($e) => $e->where('company_name', 'like', "%{$search}%"))
+                ->orWhereHas('exhibitor.commercial', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('commercial', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                ->orWhereHas('creator', fn ($c) => $c->where('name', 'like', "%{$search}%"));
+        });
+    }
+
+    if (! empty($filters['type'])) {
+        $query->whereHas('space', fn ($space) => $space->where('type', $filters['type']));
+    }
+
+    if (! empty($filters['space_id'])) {
+        $query->where('space_id', (int) $filters['space_id']);
+    }
+
+    $period = $filters['period'] ?? 'all';
+
+    if ($period === '7d') {
+        $query->where('updated_at', '>=', now()->subDays(7));
+    }
+
+    if ($period === '30d') {
+        $query->where('updated_at', '>=', now()->subDays(30));
+    }
+
+    return $query;
+}
+
 private function confirmedFilters(Request $request): array
 {
     return $request->validate([
@@ -729,8 +891,11 @@ private function confirmedFilters(Request $request): array
 
 private function confirmedQuery(array $filters): Builder
 {
+    // Uniquement les demandes toujours acceptées : une réservation annulée ensuite
+    // reste dans l'historique, mais n'est plus une réservation confirmée.
     $query = SlotRequestDecision::query()
-        ->where('decision', SlotRequestStatus::Accepted->value);
+        ->where('decision', SlotRequestStatus::Accepted->value)
+        ->whereHas('request', fn (Builder $request) => $request->where('status', SlotRequestStatus::Accepted->value));
 
     $search = trim($filters['search'] ?? '');
 
@@ -824,7 +989,18 @@ private function confirmedQuery(array $filters): Builder
 
         return back()->with('status', $wasAccepted
             ? 'La réservation a été annulée, son créneau libéré et la décision conservée dans l’historique.'
-            : 'La demande et sa conversation ont été supprimées. Les décisions déjà archivées restent dans l’historique.');
+            : 'La demande a été annulée. Elle reste visible dans l’historique et l’exposant est prévenu.');
+    }
+
+    /** Refus d'une demande d'annulation de l'exposant : la réservation est maintenue. */
+    public function declineCancellation(Request $request, SlotRequest $slotRequest, SlotService $service): RedirectResponse
+    {
+        Gate::authorize('declineCancellation', $slotRequest);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:1000']]);
+
+        $service->declineCancellation($slotRequest, $request->user(), $data['note'] ?? null);
+
+        return back()->with('status', 'La demande d’annulation a été refusée : la réservation est maintenue et l’exposant est prévenu.');
     }
 
     public function profile(Request $request): View

@@ -350,7 +350,7 @@ class ResponsibleConferencesTest extends TestCase
             ->assertSee('Changement de programme');
     }
 
-    public function test_manager_can_delete_pending_request_and_its_conversation(): void
+    public function test_manager_cancels_a_pending_request_and_it_stays_in_the_history(): void
     {
         $this->seedSlots();
         $manager = $this->manager();
@@ -369,12 +369,17 @@ class ResponsibleConferencesTest extends TestCase
             ->delete(route('responsable-conferences.requests.destroy', $slotRequest))
             ->assertRedirect();
 
-        $this->assertDatabaseMissing('slot_requests', ['id' => $slotRequest->id]);
-        $this->assertDatabaseMissing('conference_messages', ['id' => $message->id]);
-        $this->assertDatabaseMissing('slot_request_decisions', ['slot_request_id' => $slotRequest->id]);
+        // La demande n'est plus supprimée : elle passe « Annulée », avec sa conversation et sa décision.
+        $this->assertSame(SlotRequestStatus::Cancelled, $slotRequest->fresh()->status);
+        $this->assertDatabaseHas('conference_messages', ['id' => $message->id]);
+        $this->assertDatabaseHas('slot_request_decisions', ['slot_request_id' => $slotRequest->id, 'decision' => 'cancelled']);
+        $this->assertTrue($exhibitor->user->notifications()->where('data->title', 'Demande annulée')->exists());
+
+        // Une demande déjà annulée ne s'annule pas une 2e fois.
+        $this->delete(route('responsable-conferences.requests.destroy', $slotRequest))->assertForbidden();
     }
 
-    public function test_deleting_a_rejected_request_preserves_its_decision_snapshot(): void
+    public function test_a_rejected_request_is_closed_and_cannot_be_cancelled(): void
     {
         $this->seedSlots();
         $manager = $this->manager();
@@ -401,12 +406,12 @@ class ResponsibleConferencesTest extends TestCase
 
         $this->actingAs($manager)
             ->delete(route('responsable-conferences.requests.destroy', $slotRequest))
-            ->assertRedirect();
+            ->assertForbidden();
 
-        $this->assertDatabaseMissing('slot_requests', ['id' => $slotRequest->id]);
+        $this->assertSame(SlotRequestStatus::Rejected, $slotRequest->fresh()->status);
         $this->assertDatabaseHas('slot_request_decisions', [
             'id' => $decision->id,
-            'slot_request_id' => null,
+            'slot_request_id' => $slotRequest->id,
             'exhibitor_name' => $exhibitor->company_name,
             'decision' => 'rejected',
             'reason' => 'Créneau indisponible',

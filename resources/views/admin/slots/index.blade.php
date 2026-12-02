@@ -6,6 +6,7 @@
     $eur = fn ($value) => number_format((float) $value, 0, ',', ' ').' €';
     $pct = fn ($value) => number_format((float) $value, 1, ',', ' ').' %';
     $icon = fn (string $name) => asset('assets/conferences/icons/'.$name.'.svg');
+    $prices = \App\Models\Space::currentPrices();
 
     $total = $stats['total'];
     $spaceStats = collect($stats['spaces']);
@@ -132,7 +133,7 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <h3 class="font-extrabold text-[#0F2347]">{{ $space['label'] }}</h3>
-                                        <p class="text-xs text-slate-500">{{ $conference ? '1 heure · 1 500 € HT' : '2 heures · 1 000 € HT' }} / créneau</p>
+                                        <p class="text-xs text-slate-500">{{ $conference ? '1 heure · '.$eur($prices['conference']).' HT' : '2 heures · '.$eur($prices['lounge']).' HT' }} / créneau</p>
                                     </div>
                                     <div class="text-right">
                                         <p class="text-lg font-extrabold text-[#0F2347]">{{ $space['sold'] }} / {{ $space['total'] }}</p>
@@ -303,8 +304,8 @@
                 @if ($selectedDay)
                     <div class="mt-4 grid grid-cols-[43px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 text-[10px] sm:text-xs">
                         <div class="rounded-lg bg-slate-100 py-3 text-center font-extrabold text-[#0F2347]">Heure</div>
-                        <div class="rounded-lg bg-blue-50 px-1 py-2 text-center font-extrabold text-blue-900">Salle de conférence <span class="block font-medium">1 h · 1 500 €</span></div>
-                        <div class="rounded-lg bg-teal-50 px-1 py-2 text-center font-extrabold text-teal-900">Lounge des Technologies <span class="block font-medium">2 h · 1 000 €</span></div>
+                        <div class="rounded-lg bg-blue-50 px-1 py-2 text-center font-extrabold text-blue-900">Salle de conférence <span class="block font-medium">1 h · {{ $eur($prices['conference']) }}</span></div>
+                        <div class="rounded-lg bg-teal-50 px-1 py-2 text-center font-extrabold text-teal-900">Lounge des Technologies <span class="block font-medium">2 h · {{ $eur($prices['lounge']) }}</span></div>
 
                         <div class="relative" style="height: {{ $timelineHeight }}px">
                             @foreach ($times as $time)

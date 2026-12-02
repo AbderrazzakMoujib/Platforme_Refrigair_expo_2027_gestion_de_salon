@@ -107,7 +107,7 @@
                                     @foreach ($spaces as $space)
                                         <th class="p-3 font-extrabold text-[#0F2347] {{ $space->type->value === 'conference' ? 'bg-blue-50' : 'bg-emerald-50' }}">
                                             <span class="flex items-center gap-2"><img src="{{ $icon($space->type->value === 'conference' ? 'users' : 'layers') }}" class="size-5" alt="">{{ $space->type->label() }}</span>
-                                            <span class="mt-1 block font-medium text-slate-500">{{ $space->type->value === 'conference' ? '1 h · 1 500 € HT' : '2 h · 1 000 € HT' }}</span>
+                                            <span class="mt-1 block font-medium text-slate-500">{{ ($space->type->value === 'conference' ? '1 h · ' : '2 h · ').$money($space->currentPrice()).' HT' }}</span>
                                         </th>
                                     @endforeach
                                 </tr></thead>
@@ -235,7 +235,9 @@
                     @csrf @method('PUT')
                     <input type="hidden" name="slot_id" value="{{ $slot->id }}">
                     @include('conferences.partials.slot-booking-fields', ['statuses' => $statuses, 'selStatus' => $selStatus, 'holderType' => $holderType, 'value' => $val])
-                    @if ($slot->status->isTaken())
+                    @if (in_array((int) $slot->id, $validatedSlotIds ?? [], true))
+                        <p class="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-800">Réservation validée par le Responsable Conférences : vous pouvez corriger ses informations et la passer en Réservé ou Payé. Sa libération, sa remise en option ou un changement de titulaire relèvent du Responsable Conférences.</p>
+                    @elseif ($slot->status->isTaken())
                         <p class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Pour attribuer ce créneau à une autre société, libérez-le d'abord et sauvegardez, puis effectuez une nouvelle réservation.</p>
                     @endif
                     <div class="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" data-close-dialog class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold">Annuler</button><button type="submit" class="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Enregistrer</button></div>

@@ -48,6 +48,26 @@ class Slot extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Un créneau qui redevient disponible (libération, annulation, refus…)
+        // reprend le tarif en vigueur de son espace : le prochain client ne doit pas
+        // hériter du prix convenu avec l'ancien titulaire.
+        static::saving(function (Slot $slot): void {
+            if (
+                $slot->isDirty('status')
+                && $slot->status === SlotStatus::Available
+                && $slot->space_id !== null
+            ) {
+                $price = Space::query()->find($slot->space_id)?->currentPrice();
+
+                if ($price !== null) {
+                    $slot->price_excl_tax = $price;
+                }
+            }
+        });
+    }
+
     public function space(): BelongsTo
     {
         return $this->belongsTo(Space::class);
