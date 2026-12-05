@@ -34,6 +34,12 @@ use App\Http\Controllers\Admin\ExhibitorCatalogController;
 use App\Http\Controllers\Admin\SocialPublicationController as AdminSocialPublicationController;
 use App\Http\Controllers\CommercialSocialPublicationController;
 use App\Http\Controllers\ExhibitorSocialPublicationController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\FinanceManagerController;
+use App\Http\Controllers\Finance\DashboardController as FinanceDashboardController;
+use App\Http\Controllers\Finance\QuoteController as FinanceQuoteController;
+use App\Http\Controllers\Finance\NotificationController as FinanceNotificationController;
+use App\Http\Controllers\ExhibitorOrderController;
 
 
 Route::get('/', function () {
@@ -61,6 +67,19 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->midd
 
 Route::middleware(['auth', 'role:admin'])->get('/admin', AdminDashboardController::class)->name('admin.index');
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/finance-comptes', [FinanceManagerController::class, 'index'])->name('finance.index');
+    Route::get('/finance-comptes/create', [FinanceManagerController::class, 'create'])->name('finance.create');
+    Route::post('/finance-comptes', [FinanceManagerController::class, 'store'])->name('finance.store');
+    Route::get('/finance-comptes/{financeUser}/edit', [FinanceManagerController::class, 'edit'])->whereNumber('financeUser')->name('finance.edit');
+    Route::put('/finance-comptes/{financeUser}', [FinanceManagerController::class, 'update'])->whereNumber('financeUser')->name('finance.update');
+    Route::patch('/finance-comptes/{financeUser}/access', [FinanceManagerController::class, 'toggleAccess'])->whereNumber('financeUser')->name('finance.access');
+    Route::get('/devis', [AdminOrderController::class, 'index'])->name('quotes.index');
+    Route::get('/devis/{quote}', [AdminOrderController::class, 'show'])->whereNumber('quote')->name('quotes.show');
+    Route::post('/devis/{quote}/approuver', [AdminOrderController::class, 'approve'])->whereNumber('quote')->name('quotes.approve');
+    Route::post('/devis/{quote}/refuser', [AdminOrderController::class, 'refuse'])->whereNumber('quote')->name('quotes.refuse');
+    Route::post('/devis/{quote}/document', [AdminOrderController::class, 'upload'])->whereNumber('quote')->middleware('throttle:10,1')->name('quotes.document.upload');
+    Route::post('/devis/{quote}/envoyer', [AdminOrderController::class, 'send'])->whereNumber('quote')->name('quotes.send');
+    Route::get('/devis/{quote}/documents/{document}', [AdminOrderController::class, 'downloadDocument'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('quotes.document.download');
     Route::get('/publications-exposants', [AdminSocialPublicationController::class, 'index'])->name('social-publications.index');
     Route::get('/publications-exposants/{exhibitor}/logo', [AdminSocialPublicationController::class, 'logo'])->whereNumber('exhibitor')->name('social-publications.logo');
     Route::get('/publications-exposants/{exhibitor}', [AdminSocialPublicationController::class, 'show'])->whereNumber('exhibitor')->name('social-publications.show');
@@ -251,6 +270,24 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/conferences/export/programme-{locale}.pdf', [\App\Http\Controllers\SlotExportController::class, 'pdf'])->whereIn('locale', ['fr', 'en'])->name('slots.export.pdf');
     Route::get('/conferences/export/creneaux.csv', [\App\Http\Controllers\SlotExportController::class, 'csv'])->name('slots.export.csv');
 
+});
+
+Route::middleware(['auth', 'role:finance'])->prefix('finance')->name('finance.')->group(function (): void {
+    Route::get('/dashboard', FinanceDashboardController::class)->name('dashboard');
+    Route::get('/devis', [FinanceQuoteController::class, 'index'])->name('quotes.index');
+    Route::get('/devis/{quote}', [FinanceQuoteController::class, 'show'])->whereNumber('quote')->name('quotes.show');
+    Route::get('/devis/{quote}/fiche-recapitulative.pdf', [FinanceQuoteController::class, 'summary'])->whereNumber('quote')->name('quotes.summary');
+    Route::post('/devis/{quote}/accepter-demande', [FinanceQuoteController::class, 'approve'])->whereNumber('quote')->name('quotes.approve');
+    Route::post('/devis/{quote}/refuser-demande', [FinanceQuoteController::class, 'refuse'])->whereNumber('quote')->name('quotes.refuse');
+    Route::post('/devis/{quote}/document', [FinanceQuoteController::class, 'upload'])->whereNumber('quote')->middleware('throttle:10,1')->name('quotes.upload');
+    Route::post('/devis/{quote}/envoyer', [FinanceQuoteController::class, 'send'])->whereNumber('quote')->name('quotes.send');
+    Route::post('/devis/{quote}/messages', [FinanceQuoteController::class, 'reply'])->whereNumber('quote')->middleware('throttle:20,1')->name('quotes.reply');
+    Route::get('/devis/{quote}/documents/{document}', [FinanceQuoteController::class, 'downloadDraft'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('quotes.document');
+    Route::get('/devis/{quote}/documents/{document}/visualiser', [FinanceQuoteController::class, 'previewDocument'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('quotes.document.preview');
+    Route::get('/notifications', [FinanceNotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read-all', [FinanceNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/open', [FinanceNotificationController::class, 'open'])->whereUuid('notification')->name('notifications.open');
+    Route::get('/profil', fn (\Illuminate\Http\Request $request) => view('finance.profile', ['user' => $request->user()]))->name('profile');
 });
 
 // Vérification réservée à l'Admin et au Commercial propriétaire de l'exposant.
@@ -522,6 +559,14 @@ Route::middleware(['auth', 'role:responsable_technique'])
     });
 
 Route::middleware(['auth', 'role:exposant'])->group(function (): void {
+    Route::get('/exposant/devis', [ExhibitorOrderController::class, 'index'])->name('exhibitor.quotes.index');
+    Route::post('/exposant/devis/reservations/{slot}', [ExhibitorOrderController::class, 'requestForSlot'])->whereNumber('slot')->middleware('throttle:10,1')->name('exhibitor.quotes.request.slot');
+    Route::post('/exposant/devis/equipements/{equipmentRequest}', [ExhibitorOrderController::class, 'requestForEquipment'])->whereNumber('equipmentRequest')->middleware('throttle:10,1')->name('exhibitor.quotes.request.equipment');
+    Route::get('/exposant/devis/{quote}/document', [ExhibitorOrderController::class, 'download'])->whereNumber('quote')->name('exhibitor.quotes.download');
+    Route::get('/exposant/devis/{quote}/documents/{document}', [ExhibitorOrderController::class, 'downloadDocument'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('exhibitor.quotes.document');
+    Route::get('/exposant/devis/{quote}/documents/{document}/visualiser', [ExhibitorOrderController::class, 'previewDocument'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('exhibitor.quotes.document.preview');
+    Route::post('/exposant/devis/{quote}/accepter', [ExhibitorOrderController::class, 'accept'])->whereNumber('quote')->name('exhibitor.quotes.accept');
+    Route::post('/exposant/devis/{quote}/signaler-probleme', [ExhibitorOrderController::class, 'requestCorrection'])->whereNumber('quote')->middleware('throttle:10,1')->name('exhibitor.quotes.correction');
     Route::get('/exposant/publication-reseaux', [ExhibitorSocialPublicationController::class, 'edit'])->name('exhibitor.social-publication.edit');
     Route::put('/exposant/publication-reseaux', [ExhibitorSocialPublicationController::class, 'update'])->middleware('throttle:20,1')->name('exhibitor.social-publication.update');
     Route::get('/exposant/publication-reseaux/logo', [ExhibitorSocialPublicationController::class, 'logo'])->name('exhibitor.social-publication.logo');

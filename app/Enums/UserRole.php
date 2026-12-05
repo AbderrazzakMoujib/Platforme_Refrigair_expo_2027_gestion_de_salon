@@ -9,4 +9,5 @@ enum UserRole: string
     case Exposant = 'exposant';
     case ResponsableConferences = 'responsable_conferences';
     case ResponsableTechnique = 'responsable_technique';
+    case Finance = 'finance';
 }

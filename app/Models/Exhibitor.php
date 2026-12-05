@@ -17,6 +17,7 @@ class Exhibitor extends Model
 
     protected $fillable = [
         'company_name',
+        'rc_number',
         'contact_name',
         'email',
         'phone',
@@ -72,6 +73,11 @@ class Exhibitor extends Model
     public function badges(): HasMany
     {
         return $this->hasMany(Badge::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
     }
 
     /** Créneaux de conférence / lounge attribués à l'exposant. */

@@ -40,6 +40,12 @@
                     'active' => request()->routeIs('admin.responsables-techniques.*'),
                 ],
                 [
+                    'label' => 'Équipe Finance',
+                    'icon' => 'users',
+                    'route' => 'admin.finance.index',
+                    'active' => request()->routeIs('admin.finance.*'),
+                ],
+                [
                     'label' => 'Exposants',
                     'icon' => 'storefront',
                     'route' => 'admin.exposants.index',
@@ -91,6 +97,12 @@
                     'icon' => 'inbox',
                     'route' => 'admin.demandes.index',
                     'active' => request()->routeIs('admin.demandes.*'),
+                ],
+                [
+                    'label' => 'Gestion des devis',
+                    'icon' => 'file-pdf',
+                    'route' => 'admin.quotes.index',
+                    'active' => request()->routeIs('admin.quotes.*'),
                 ],
                 [
                     'label' => 'Badges',

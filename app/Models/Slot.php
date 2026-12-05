@@ -93,6 +93,11 @@ class Slot extends Model
         return $this->hasMany(SlotRequest::class, 'assigned_slot_id');
     }
 
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('date')->orderBy('start_time')->orderBy('code');

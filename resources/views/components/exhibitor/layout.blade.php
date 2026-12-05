@@ -58,6 +58,12 @@
             'active' => request()->routeIs('exhibitor.stand-options.*'),
         ],
         [
+            'label' => 'Mes devis',
+            'icon' => 'file-pdf',
+            'url' => route('exhibitor.quotes.index'),
+            'active' => request()->routeIs('exhibitor.quotes.*'),
+        ],
+        [
             'label' => 'Mes demandes',
             'icon' => 'requests',
             'url' => route('exhibitor.requests.index'),
@@ -186,6 +192,10 @@
             '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>',
             '<path d="M14 2v6h6"/>',
             '<path d="M8 13h8M8 17h5"/>',
+        ],
+        'file-pdf' => [
+            '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>',
+            '<path d="M14 2v6h6M8 13h2a1.5 1.5 0 0 1 0 3H8v3m0-3h2m3 3v-6h1a3 3 0 0 1 0 6h-1"/>',
         ],
         'headset' => [
             '<path d="M4 12a8 8 0 0 1 16 0v5a3 3 0 0 1-3 3h-2v-7h5"/>',
