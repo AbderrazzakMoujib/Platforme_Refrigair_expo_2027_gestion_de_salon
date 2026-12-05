@@ -9,6 +9,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-[#F5F7FB] text-slate-900 antialiased">
+    @php($unreadNotificationCount = $user->unreadNotifications()->count())
     <div class="min-h-screen md:flex">
         <aside class="relative z-10 w-full shrink-0 overflow-hidden bg-[#0F2347] text-white md:fixed md:inset-y-0 md:w-72">
             <div class="pointer-events-none absolute -right-20 top-36 size-64 rounded-full bg-blue-500/10 blur-3xl" aria-hidden="true"></div>
@@ -61,12 +62,82 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1 p-4 sm:p-6 md:ml-72 md:p-8 xl:p-10">
-            <div class="mx-auto max-w-[1440px]">
-                <x-ui.toast />
-                {{ $slot }}
+        <main class="min-w-0 flex-1 md:ml-72">
+            <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 shadow-sm shadow-slate-900/[.02] backdrop-blur">
+                <div class="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 xl:px-10">
+                    <div class="flex min-w-0 items-center gap-2.5 text-sm sm:gap-3.5">
+                        <span class="shrink-0 font-extrabold text-[#0F2347]">Espace Finance</span>
+                        <span class="h-6 w-px shrink-0 bg-slate-200" aria-hidden="true"></span>
+                        <span class="hidden truncate font-medium text-slate-500 sm:inline">Refrigair Expo 2027</span>
+                    </div>
+
+                    <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+                        <a href="{{ route('finance.notifications.index') }}" class="relative grid size-10 place-items-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Notifications{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' non lues' : '' }}" title="Notifications">
+                            <x-admin.icon name="bell" class="size-5"/>
+                            @if ($unreadNotificationCount > 0)
+                                <span class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-blue-600 px-1 text-[10px] font-extrabold leading-none text-white" aria-hidden="true">{{ $unreadNotificationCount }}</span>
+                            @endif
+                        </a>
+
+                        <details id="finance-profile-menu" class="group relative">
+                            <summary class="flex list-none cursor-pointer items-center gap-2 rounded-xl p-1.5 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-3 [&::-webkit-details-marker]:hidden" aria-label="Ouvrir le menu du profil">
+                                <x-profile-avatar :user="$user" class="size-10 border border-slate-200 text-xs shadow-sm"/>
+                                <span class="hidden min-w-0 text-left sm:block">
+                                    <span class="block max-w-36 truncate text-sm font-extrabold text-[#0F2347]">{{ $user->name }}</span>
+                                    <span class="mt-0.5 block text-xs font-medium text-slate-500">Département Finance</span>
+                                </span>
+                                <svg class="hidden size-4 shrink-0 text-slate-400 transition group-open:rotate-180 sm:block" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </summary>
+
+                            <div class="absolute right-0 top-full z-30 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10" role="menu" aria-label="Menu du profil">
+                                <div class="border-b border-slate-100 px-3 py-2.5 sm:hidden">
+                                    <p class="truncate text-sm font-extrabold text-[#0F2347]">{{ $user->name }}</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">Département Finance</p>
+                                </div>
+                                <a href="{{ route('finance.profile') }}" role="menuitem" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-800 focus:bg-blue-50 focus:outline-none">
+                                    <x-admin.icon name="user" class="size-4"/> Mon profil
+                                </a>
+                                <a href="{{ route('finance.notifications.index') }}" role="menuitem" class="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-800 focus:bg-blue-50 focus:outline-none">
+                                    <span class="flex items-center gap-3"><x-admin.icon name="bell" class="size-4"/> Notifications</span>
+                                    @if ($unreadNotificationCount > 0)<span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-extrabold text-blue-800">{{ $unreadNotificationCount }}</span>@endif
+                                </a>
+                                <form method="POST" action="{{ route('logout') }}" class="mt-1 border-t border-slate-100 pt-1">
+                                    @csrf
+                                    <button type="submit" role="menuitem" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus:bg-rose-50 focus:outline-none">
+                                        <x-admin.icon name="logout" class="size-4"/> Déconnexion
+                                    </button>
+                                </form>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            </header>
+
+            <div class="p-4 sm:p-6 md:p-8 xl:p-10">
+                <div class="mx-auto max-w-[1440px]">
+                    <x-ui.toast />
+                    {{ $slot }}
+                </div>
             </div>
         </main>
     </div>
+
+    <script>
+        (() => {
+            const menu = document.getElementById('finance-profile-menu');
+            if (!menu) return;
+
+            document.addEventListener('click', (event) => {
+                if (!menu.contains(event.target)) menu.open = false;
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && menu.open) {
+                    menu.open = false;
+                    menu.querySelector('summary')?.focus();
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
