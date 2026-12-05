@@ -25,6 +25,8 @@ class LiveNotificationController extends Controller
             UserRole::ResponsableConferences =>
                 'responsable-conferences.notifications',
 
+            UserRole::Finance => 'finance.notifications',
+
             default => abort(403),
         };
 

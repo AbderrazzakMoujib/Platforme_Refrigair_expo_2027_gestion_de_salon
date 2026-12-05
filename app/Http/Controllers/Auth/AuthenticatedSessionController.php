@@ -80,6 +80,7 @@ class AuthenticatedSessionController extends Controller
             UserRole::Commercial->value => 'commercial.index',
             UserRole::ResponsableConferences->value => 'responsable-conferences.dashboard',
             UserRole::ResponsableTechnique->value => 'responsable-technique.dashboard',
+            UserRole::Finance->value => 'finance.dashboard',
             default => 'exposant.index',
         };
     }
@@ -93,6 +94,7 @@ class AuthenticatedSessionController extends Controller
             UserRole::Commercial->value => 'Connexion réussie. Retrouvez vos exposants et vos activités.',
             UserRole::ResponsableConferences->value => 'Connexion réussie. Retrouvez votre planning et vos réservations.',
             UserRole::ResponsableTechnique->value => 'Connexion réussie. Votre espace de suivi technique est prêt.',
+            UserRole::Finance->value => 'Connexion réussie. Vos demandes de devis sont prêtes à être traitées.',
             default => 'Connexion réussie. Heureux de vous retrouver dans votre espace exposant.',
         };
 

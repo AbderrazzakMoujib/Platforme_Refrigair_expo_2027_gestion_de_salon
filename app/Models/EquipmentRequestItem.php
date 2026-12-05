@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class EquipmentRequestItem extends Model
 {
@@ -35,5 +36,10 @@ class EquipmentRequestItem extends Model
     public function equipment(): BelongsTo
     {
         return $this->belongsTo(Equipment::class);
+    }
+
+    public function orderItem(): HasOne
+    {
+        return $this->hasOne(OrderItem::class);
     }
 }
