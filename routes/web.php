@@ -39,6 +39,8 @@ use App\Http\Controllers\Admin\FinanceManagerController;
 use App\Http\Controllers\Finance\DashboardController as FinanceDashboardController;
 use App\Http\Controllers\Finance\QuoteController as FinanceQuoteController;
 use App\Http\Controllers\Finance\NotificationController as FinanceNotificationController;
+use App\Http\Controllers\Finance\ProfileController as FinanceProfileController;
+use App\Http\Controllers\Finance\MessageController as FinanceMessageController;
 use App\Http\Controllers\ExhibitorOrderController;
 
 
@@ -287,7 +289,50 @@ Route::middleware(['auth', 'role:finance'])->prefix('finance')->name('finance.')
     Route::get('/notifications', [FinanceNotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/read-all', [FinanceNotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifications/{notification}/open', [FinanceNotificationController::class, 'open'])->whereUuid('notification')->name('notifications.open');
-    Route::get('/profil', fn (\Illuminate\Http\Request $request) => view('finance.profile', ['user' => $request->user()]))->name('profile');
+    Route::get('/messages', [
+    FinanceMessageController::class,
+    'index',
+])->name('messages.index');
+
+Route::get('/messages/{quote}', [
+    FinanceMessageController::class,
+    'show',
+])->whereNumber('quote')->name('messages.show');
+
+Route::post('/messages/{quote}', [
+    FinanceMessageController::class,
+    'send',
+])
+    ->middleware('throttle:20,1')
+    ->whereNumber('quote')
+    ->name('messages.send');
+
+
+    
+Route::post('/messages/{quote}/read', [
+    FinanceMessageController::class,
+    'markRead',
+])
+    ->whereNumber('quote')
+    ->name('messages.read');
+    
+Route::get('/profil', [
+    FinanceProfileController::class,
+    'edit',
+])->name('profile');
+
+Route::put('/profil', [
+    FinanceProfileController::class,
+    'update',
+])->name('profile.update');
+
+Route::put('/profil/mot-de-passe', [
+    FinanceProfileController::class,
+    'updatePassword',
+])
+    ->middleware('throttle:5,1')
+    ->name('profile.password');
+
 });
 
 // Vérification réservée à l'Admin et au Commercial propriétaire de l'exposant.

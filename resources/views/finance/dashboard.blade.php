@@ -71,6 +71,51 @@
             @endforeach
         </section>
 
+
+<section class="grid gap-4 md:grid-cols-3">
+
+    <a href="{{ route('finance.quotes.index', ['status' => 'requested']) }}"
+       class="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <p class="text-sm font-semibold text-slate-600">
+            Demandes à examiner
+        </p>
+        <p class="mt-2 text-3xl font-black text-amber-600">
+            {{ $pending }}
+        </p>
+        <p class="mt-3 text-sm font-bold text-blue-700">
+            Consulter →
+        </p>
+    </a>
+
+    <a href="{{ route('finance.quotes.index', ['status' => 'approved']) }}"
+       class="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <p class="text-sm font-semibold text-slate-600">
+            Devis en préparation
+        </p>
+        <p class="mt-2 text-3xl font-black text-blue-600">
+            {{ $approved }}
+        </p>
+        <p class="mt-3 text-sm font-bold text-blue-700">
+            Consulter →
+        </p>
+    </a>
+
+    <a href="{{ route('finance.quotes.index', ['status' => 'revision_requested']) }}"
+       class="rounded-2xl border border-orange-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <p class="text-sm font-semibold text-slate-600">
+            Corrections demandées
+        </p>
+        <p class="mt-2 text-3xl font-black text-orange-600">
+            {{ $statusBreakdown->firstWhere('key', 'revision_requested')['count'] ?? 0 }}
+        </p>
+        <p class="mt-3 text-sm font-bold text-blue-700">
+            Consulter →
+        </p>
+    </a>
+
+</section>
+
+
         <section class="grid gap-5 xl:grid-cols-2" aria-label="Analyse des demandes de devis">
             <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
                 <div class="flex items-start justify-between gap-3">

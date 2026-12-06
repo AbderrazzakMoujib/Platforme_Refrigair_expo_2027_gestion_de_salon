@@ -312,36 +312,31 @@
                     </div>
                 </article>
 
-                <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-                    <div class="flex items-start gap-3">
-                        <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><x-admin.icon name="inbox"/></span>
-                        <div><p class="text-xs font-bold uppercase tracking-[.14em] text-blue-700">Échanges privés</p><h2 class="mt-1 text-lg font-extrabold text-[#0F2347]">Conversation avec l’exposant</h2></div>
-                    </div>
-                    <div class="mt-4 max-h-[28rem] space-y-3 overflow-y-auto pr-1">
-                        @forelse ($quote->messages as $message)
-                            @php($isExhibitorMessage = $message->sender_id === $exhibitor->user_id)
-                            <div class="flex {{ $isExhibitorMessage ? 'justify-start' : 'justify-end' }}">
-                                <div class="max-w-[92%] rounded-2xl px-4 py-3 {{ $isExhibitorMessage ? 'rounded-tl-md bg-slate-100 text-slate-800' : 'rounded-tr-md bg-blue-50 text-[#0F2347]' }}">
-                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold {{ $isExhibitorMessage ? 'text-slate-500' : 'text-blue-800' }}">
-                                        <span>{{ $isExhibitorMessage ? 'Exposant' : 'Département Finance' }} · {{ $message->sender->name }}</span>
-                                        <time datetime="{{ $message->created_at->toIso8601String() }}">{{ $message->created_at->format('d/m/Y à H:i') }}</time>
-                                    </div>
-                                    <p class="mt-2 whitespace-pre-line break-words text-sm leading-6">{{ $message->body }}</p>
-                                </div>
-                            </div>
-                        @empty
-                            <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
-                                <p class="text-sm font-semibold text-slate-700">Aucun échange pour le moment</p>
-                                <p class="mt-1 text-xs text-slate-500">Votre message sera visible par l’exposant concerné.</p>
-                            </div>
-                        @endforelse
-                    </div>
-                    <form method="POST" action="{{ route('finance.quotes.reply', $quote) }}" class="mt-4 space-y-3 border-t border-slate-100 pt-4">
-                        @csrf
-                        <label for="finance-reply" class="block text-sm font-semibold text-slate-700">Écrire un message<textarea id="finance-reply" name="body" required maxlength="5000" rows="3" class="mt-1.5 w-full rounded-xl border-slate-300 text-sm focus:border-blue-600 focus:ring-blue-600" placeholder="Votre message à l’exposant..."></textarea></label>
-                        <button class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-bold text-blue-800 transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"><x-admin.icon name="external-link" class="size-4"/> Envoyer le message</button>
-                    </form>
-                </article>
+                
+<article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <div class="flex items-center gap-3">
+        <span class="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-700">
+            <x-admin.icon name="inbox" class="size-5"/>
+        </span>
+
+        <div>
+            <h2 class="text-lg font-extrabold text-[#0F2347]">
+                Messagerie
+            </h2>
+
+            <p class="mt-1 text-sm text-slate-500">
+                Consultez les échanges avec cet exposant.
+            </p>
+        </div>
+    </div>
+
+    <a href="{{ route('finance.messages.show', $quote) }}"
+       class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white hover:bg-blue-700">
+        <x-admin.icon name="external-link" class="size-4"/>
+        Ouvrir la conversation
+    </a>
+</article>
+
             </aside>
         </div>
     </div>

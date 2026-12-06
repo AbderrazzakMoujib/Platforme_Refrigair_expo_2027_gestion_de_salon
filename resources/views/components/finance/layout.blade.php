@@ -23,7 +23,7 @@
                 </div>
 
                 <nav class="flex gap-2 overflow-x-auto p-3 md:block md:flex-1 md:space-y-2 md:overflow-y-auto md:p-4" aria-label="Navigation Finance">
-                    @foreach ([['Vue globale','finance.dashboard','finance.dashboard','overview'],['Demandes de devis','finance.quotes.index','finance.quotes.*','file-pdf'],['Notifications','finance.notifications.index','finance.notifications.*','bell'],['Mon profil','finance.profile','finance.profile','user']] as [$label,$route,$active,$icon])
+                    @foreach ([['Vue globale','finance.dashboard','finance.dashboard','overview'],['Demandes de devis','finance.quotes.index','finance.quotes.*','file-pdf'],['Notifications','finance.notifications.index','finance.notifications.*','bell'],['Mon profil','finance.profile',['Messagerie', 'finance.messages.index', 'finance.messages.*', 'inbox'],'finance.profile','user']] as [$label,$route,$active,$icon])
                         @php($isActive = request()->routeIs($active))
                         <a href="{{ route($route) }}" @class([
                             'group flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition duration-200 md:w-full',
@@ -72,12 +72,13 @@
                     </div>
 
                     <div class="flex shrink-0 items-center gap-2 sm:gap-3">
-                        <a href="{{ route('finance.notifications.index') }}" class="relative grid size-10 place-items-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Notifications{{ $unreadNotificationCount > 0 ? ', '.$unreadNotificationCount.' non lues' : '' }}" title="Notifications">
-                            <x-admin.icon name="bell" class="size-5"/>
-                            @if ($unreadNotificationCount > 0)
-                                <span class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-blue-600 px-1 text-[10px] font-extrabold leading-none text-white" aria-hidden="true">{{ $unreadNotificationCount }}</span>
-                            @endif
-                        </a>
+                       
+<x-notifications.live
+    :user="$user"
+    indexRoute="finance.notifications.index"
+    openRoute="finance.notifications.open"
+/>
+
 
                         <details id="finance-profile-menu" class="group relative">
                             <summary class="flex list-none cursor-pointer items-center gap-2 rounded-xl p-1.5 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-3 [&::-webkit-details-marker]:hidden" aria-label="Ouvrir le menu du profil">

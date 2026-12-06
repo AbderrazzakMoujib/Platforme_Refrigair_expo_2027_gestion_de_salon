@@ -1,4 +1,3 @@
-
 @props([
     'user',
     'indexRoute',
@@ -7,6 +6,8 @@
 
 @php
     $notificationId = 'notifications-' . uniqid();
+
+    $unreadCount = $user->unreadNotifications()->count();
 
     $openUrlTemplate = route(
         $openRoute,
@@ -21,14 +22,14 @@
     data-open-template="{{ $openUrlTemplate }}"
     class="relative"
 >
-    <!-- BELL -->
+    {{-- BELL --}}
     <button
         type="button"
         data-bell
-        aria-label="Ouvrir les notifications"
+        aria-label="Notifications, {{ $unreadCount }} non lues"
         aria-haspopup="true"
         aria-expanded="false"
-        class="relative grid size-10 place-items-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700"
+        class="relative grid size-10 place-items-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
     >
         <svg
             class="size-6"
@@ -46,14 +47,19 @@
 
         <span
             data-count
-            class="absolute -right-1 -top-1 hidden min-w-5 rounded-full bg-red-600 px-1 py-0.5 text-center text-[10px] font-bold text-white"
-        ></span>
+            @class([
+                'absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 py-0.5 text-center text-[10px] font-bold text-white',
+                'hidden' => $unreadCount === 0,
+            ])
+        >
+            {{ $unreadCount > 99 ? '99+' : $unreadCount }}
+        </span>
     </button>
 
-    <!-- DROPDOWN -->
+    {{-- DROPDOWN --}}
     <div
         data-dropdown
-        class="absolute right-0 top-12 z-50 hidden w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        class="absolute right-0 top-12 z-50 hidden w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
     >
         <div class="flex items-center justify-between border-b border-slate-100 px-4 py-4">
             <h2 class="font-extrabold text-[#0F2347]">
@@ -64,7 +70,7 @@
                 data-dropdown-count
                 class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700"
             >
-                0 non lue
+                {{ $unreadCount }} non lue{{ $unreadCount > 1 ? 's' : '' }}
             </span>
         </div>
 
@@ -76,13 +82,13 @@
 
         <a
             href="{{ route($indexRoute) }}"
-            class="block border-t border-slate-100 px-4 py-3 text-center text-sm font-bold text-blue-700 hover:bg-blue-50"
+            class="block border-t border-slate-100 px-4 py-3 text-center text-sm font-bold text-blue-700 transition hover:bg-blue-50"
         >
             Voir toutes les notifications
         </a>
     </div>
 
-    <!-- TOAST -->
+    {{-- TOAST --}}
     <div
         data-toast
         role="status"
@@ -90,19 +96,30 @@
         class="fixed bottom-5 right-5 z-[100] hidden w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-blue-100 bg-white p-4 shadow-2xl"
     >
         <div class="flex items-start gap-3">
-
             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-600">
-                <svg class="size-5" viewBox="0 0 24 24"
-                     fill="none" stroke="currentColor"
-                     stroke-width="1.8" aria-hidden="true">
+                <svg
+                    class="size-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                >
                     <path d="M4 5h16v13H8l-4 3V5Z"/>
                     <path d="M8 10h8M8 14h5"/>
                 </svg>
             </span>
 
             <div class="min-w-0 flex-1">
-                <p data-toast-title class="font-bold text-[#0F2347]"></p>
-                <p data-toast-message class="mt-1 break-words text-sm text-slate-600"></p>
+                <p
+                    data-toast-title
+                    class="font-bold text-[#0F2347]"
+                ></p>
+
+                <p
+                    data-toast-message
+                    class="mt-1 break-words text-sm text-slate-600"
+                ></p>
             </div>
 
             <button
@@ -119,22 +136,38 @@
 
 <script>
 (() => {
-    const root = document.getElementById(@json($notificationId));
+    const root = document.getElementById(
+        @json($notificationId)
+    );
 
     if (!root) return;
 
     const bell = root.querySelector('[data-bell]');
     const badge = root.querySelector('[data-count]');
-    const dropdown = root.querySelector('[data-dropdown]');
+
+    const dropdown = root.querySelector(
+        '[data-dropdown]'
+    );
+
     const dropdownCount = root.querySelector(
         '[data-dropdown-count]'
     );
+
     const list = root.querySelector('[data-list]');
 
     const toast = root.querySelector('[data-toast]');
-    const toastTitle = root.querySelector('[data-toast-title]');
-    const toastMessage = root.querySelector('[data-toast-message]');
-    const toastClose = root.querySelector('[data-toast-close]');
+
+    const toastTitle = root.querySelector(
+        '[data-toast-title]'
+    );
+
+    const toastMessage = root.querySelector(
+        '[data-toast-message]'
+    );
+
+    const toastClose = root.querySelector(
+        '[data-toast-close]'
+    );
 
     const endpoint = root.dataset.endpoint;
     const openTemplate = root.dataset.openTemplate;
@@ -148,13 +181,19 @@
     let loading = false;
     let toastTimer = null;
 
+    /*
+    |--------------------------------------------------------------------------
+    | TOAST
+    |--------------------------------------------------------------------------
+    */
+
     function showToast(item) {
         if (toastTimer) {
             clearTimeout(toastTimer);
         }
 
-        toastTitle.textContent = item.title;
-        toastMessage.textContent = item.message;
+        toastTitle.textContent = item.title || 'Notification';
+        toastMessage.textContent = item.message || '';
 
         toast.classList.remove('hidden');
 
@@ -163,23 +202,30 @@
         }, 6000);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | NOTIFICATION ITEM
+    |--------------------------------------------------------------------------
+    */
+
     function createNotification(item) {
         const form = document.createElement('form');
+
         form.method = 'POST';
 
-        // URL créée par Laravel, pas par les données
-        // reçues dans la notification.
         form.action = openTemplate.replace(
             '__NOTIFICATION_ID__',
             encodeURIComponent(item.id)
         );
 
         const token = document.createElement('input');
+
         token.type = 'hidden';
         token.name = '_token';
         token.value = csrf;
 
         const button = document.createElement('button');
+
         button.type = 'submit';
 
         button.className = [
@@ -190,43 +236,84 @@
         ].join(' ');
 
         const dot = document.createElement('span');
+
         dot.className = item.unread
             ? 'mt-1.5 size-2 shrink-0 rounded-full bg-blue-600'
             : 'mt-1.5 size-2 shrink-0 rounded-full bg-slate-200';
 
         const body = document.createElement('span');
+
         body.className = 'min-w-0 flex-1';
 
         const title = document.createElement('strong');
+
         title.className = 'block text-sm text-[#0F2347]';
-        title.textContent = item.title;
+
+        title.textContent = item.title || 'Notification';
 
         const message = document.createElement('span');
+
         message.className =
             'mt-1 block break-words text-xs leading-5 text-slate-600';
-        message.textContent = item.message;
+
+        message.textContent = item.message || '';
 
         const date = document.createElement('span');
+
         date.className =
             'mt-2 block text-[11px] text-slate-400';
+
         date.textContent = item.created_at || '';
 
-        body.append(title, message, date);
-        button.append(dot, body);
-        form.append(token, button);
+        body.append(
+            title,
+            message,
+            date
+        );
+
+        button.append(
+            dot,
+            body
+        );
+
+        form.append(
+            token,
+            button
+        );
 
         return form;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | RENDER
+    |--------------------------------------------------------------------------
+    */
+
     function render(data) {
         const count = Number(data.unread_count) || 0;
+
         const notifications = Array.isArray(data.notifications)
             ? data.notifications
             : [];
 
-        badge.textContent = count > 99 ? '99+' : String(count);
-        badge.classList.toggle('hidden', count === 0);
+        // Badge
+        badge.textContent = count > 99
+            ? '99+'
+            : String(count);
 
+        badge.classList.toggle(
+            'hidden',
+            count === 0
+        );
+
+        // Accessible label
+        bell.setAttribute(
+            'aria-label',
+            `Notifications, ${count} non lues`
+        );
+
+        // Dropdown count
         dropdownCount.textContent =
             `${count} non lue${count > 1 ? 's' : ''}`;
 
@@ -234,30 +321,39 @@
 
         if (!notifications.length) {
             const empty = document.createElement('p');
+
             empty.className =
                 'px-4 py-8 text-center text-sm text-slate-500';
+
             empty.textContent = 'Aucune notification.';
+
             fragment.appendChild(empty);
         } else {
             notifications.forEach(item => {
-                fragment.appendChild(createNotification(item));
+                fragment.appendChild(
+                    createNotification(item)
+                );
             });
         }
 
         list.replaceChildren(fragment);
 
-        // Pas de toast au premier chargement :
-        // uniquement pour une notification qui arrive
-        // pendant que l'utilisateur est sur la page.
+        /*
+        | Toast uniquement pour les nouvelles notifications
+        | reçues après le premier chargement.
+        */
+
         const newest = notifications[0] || null;
 
-        if (initialized && newest && newest.id !== lastSeenId) {
+        if (
+            initialized &&
+            newest &&
+            newest.id !== lastSeenId
+        ) {
             const previous = notifications.findIndex(
                 item => item.id === lastSeenId
             );
 
-            // Toast seulement pour les nouvelles notifications
-            // réellement arrivées après la précédente.
             if (previous > 0) {
                 const arrivals = notifications
                     .slice(0, previous)
@@ -270,11 +366,20 @@
         }
 
         lastSeenId = newest?.id ?? null;
+
         initialized = true;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | REFRESH
+    |--------------------------------------------------------------------------
+    */
+
     async function refresh() {
-        if (loading || document.hidden) return;
+        if (loading || document.hidden) {
+            return;
+        }
 
         loading = true;
 
@@ -287,22 +392,40 @@
                 },
             });
 
-            if (!response.ok) return;
+            if (!response.ok) {
+                return;
+            }
 
             const data = await response.json();
+
             render(data);
         } catch (error) {
-            // On conserve l'état affiché en cas de coupure réseau.
+            // Garder l'affichage actuel en cas d'erreur réseau.
         } finally {
             loading = false;
         }
     }
 
-    bell.addEventListener('click', () => {
-        const isClosed = dropdown.classList.contains('hidden');
+    /*
+    |--------------------------------------------------------------------------
+    | OPEN / CLOSE DROPDOWN
+    |--------------------------------------------------------------------------
+    */
 
-        dropdown.classList.toggle('hidden', !isClosed);
-        bell.setAttribute('aria-expanded', String(isClosed));
+    bell.addEventListener('click', () => {
+        const isClosed = dropdown.classList.contains(
+            'hidden'
+        );
+
+        dropdown.classList.toggle(
+            'hidden',
+            !isClosed
+        );
+
+        bell.setAttribute(
+            'aria-expanded',
+            String(isClosed)
+        );
 
         if (isClosed) {
             refresh();
@@ -312,28 +435,55 @@
     document.addEventListener('click', event => {
         if (!root.contains(event.target)) {
             dropdown.classList.add('hidden');
-            bell.setAttribute('aria-expanded', 'false');
+
+            bell.setAttribute(
+                'aria-expanded',
+                'false'
+            );
         }
     });
 
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
             dropdown.classList.add('hidden');
-            bell.setAttribute('aria-expanded', 'false');
+
+            bell.setAttribute(
+                'aria-expanded',
+                'false'
+            );
+
+            bell.focus();
         }
     });
+
+    /*
+    |--------------------------------------------------------------------------
+    | TOAST CLOSE
+    |--------------------------------------------------------------------------
+    */
 
     toastClose.addEventListener('click', () => {
         toast.classList.add('hidden');
     });
 
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refresh();
-    });
+    /*
+    |--------------------------------------------------------------------------
+    | AUTO REFRESH
+    |--------------------------------------------------------------------------
+    */
+
+    document.addEventListener(
+        'visibilitychange',
+        () => {
+            if (!document.hidden) {
+                refresh();
+            }
+        }
+    );
 
     refresh();
 
-    // Polling toutes les 5 secondes.
+    // Actualisation toutes les 5 secondes
     setInterval(refresh, 5000);
 })();
 </script>
