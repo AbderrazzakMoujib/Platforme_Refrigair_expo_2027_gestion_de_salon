@@ -8,6 +8,7 @@
     'routePrefix',
     'dashboardRoute',
     'spaceLabel',
+    'showInternationalPrice' => false,
 ])
 
 @php
@@ -441,6 +442,18 @@
                             @enderror
 
                         </div>
+
+                        @if ($showInternationalPrice)
+                            <div>
+                                <label for="price_eur" class="{{ $labelClass }}">Prix international (EUR)</label>
+                                <div class="relative mt-2">
+                                    <input type="number" id="price_eur" name="price_eur" min="0.01" max="99999999.99" step="0.01" value="{{ old('price_eur', $equipmentItem->price_eur) }}" placeholder="Laisser vide si non configuré" class="w-full rounded-xl border border-slate-200 px-4 py-3 pr-16 text-sm focus:border-blue-500 focus:ring-blue-500 @error('price_eur') border-red-400 @enderror">
+                                    <span class="pointer-events-none absolute right-0 top-0 flex h-full items-center rounded-r-xl border-l border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-500">EUR</span>
+                                </div>
+                                <p class="mt-2 text-xs text-slate-400">Tarif international indépendant, sans conversion depuis le MAD.</p>
+                                @error('price_eur') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                        @endif
 
 
                         {{-- QUANTITY --}}

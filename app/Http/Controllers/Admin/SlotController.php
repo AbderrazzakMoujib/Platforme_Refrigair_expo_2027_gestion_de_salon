@@ -8,6 +8,7 @@ use App\Enums\SpaceType;
 use App\Http\Controllers\Controller;
 use App\Models\Slot;
 use App\Models\SlotRequest;
+use App\Models\Space;
 use App\Services\SlotService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -72,6 +73,8 @@ class SlotController extends Controller
                 'options' => $group->filter(fn (Slot $s) => $s->status === SlotStatus::Option)->count(),
                 'revenue' => (float) $group->filter(fn (Slot $s) => $s->status->isSold())->sum(fn (Slot $s) => (float) $s->price_excl_tax),
                 'collected' => (float) $group->filter(fn (Slot $s) => $s->status === SlotStatus::Paid)->sum(fn (Slot $s) => (float) $s->price_excl_tax),
+                'revenue_by_currency' => $group->filter(fn (Slot $s) => $s->status->isSold())->groupBy(fn (Slot $s) => $s->price_currency ?: 'EUR')->map(fn ($rows) => (float) $rows->sum(fn (Slot $s) => (float) $s->price_excl_tax))->all(),
+                'collected_by_currency' => $group->filter(fn (Slot $s) => $s->status === SlotStatus::Paid)->groupBy(fn (Slot $s) => $s->price_currency ?: 'EUR')->map(fn ($rows) => (float) $rows->sum(fn (Slot $s) => (float) $s->price_excl_tax))->all(),
             ])
             ->sortByDesc('revenue')
             ->values();
@@ -80,6 +83,7 @@ class SlotController extends Controller
             'admin' => $request->user(),
             'adminInitials' => $request->user()->initials,
             'slots' => $slots,
+            'spaces' => Space::query()->orderBy('id')->get(),
             'holders' => $holders,
             'stats' => $service->stats(),
             'filters' => $filters + ['search' => $search],
@@ -100,5 +104,30 @@ class SlotController extends Controller
             $slot->support_path,
             $slot->code.'-'.($slot->support_original_name ?? basename($slot->support_path))
         );
+    }
+
+    public function updatePrices(Request $request, Space $space, SlotService $service)
+    {
+        $data = $request->validate([
+            'price_mad' => ['nullable', 'numeric', 'gt:0', 'max:99999999.99', 'decimal:0,2'],
+            'price_excl_tax' => ['nullable', 'numeric', 'gt:0', 'max:99999999.99', 'decimal:0,2'],
+        ]);
+        if (! filled($data['price_mad'] ?? null) && ! filled($data['price_excl_tax'] ?? null)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'price_mad' => 'Renseignez au moins un tarif à enregistrer.',
+            ]);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($request, $space, $service, $data): void {
+            $locked = Space::query()->lockForUpdate()->findOrFail($space->id);
+            if (filled($data['price_mad'] ?? null)) {
+                $locked->update(['price_mad' => $data['price_mad']]);
+            }
+            if (filled($data['price_excl_tax'] ?? null)) {
+                $service->updateSpacePrice($locked, (float) $data['price_excl_tax'], $request->user());
+            }
+        });
+
+        return back()->with('status', 'Les tarifs de cet espace ont été mis à jour. Les réservations déjà confirmées restent inchangées.');
     }
 }

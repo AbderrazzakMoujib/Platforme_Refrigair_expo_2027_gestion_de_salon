@@ -7,6 +7,7 @@ use App\Models\Exhibitor;
 use App\Models\User;
 use App\Models\CommercialInvitation;
 use App\Services\AccountInvitationService;
+use App\Support\ExhibitorPricing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,7 @@ class CommercialExhibitorController extends Controller
         return view('commercial.exhibitors.form', [
             ...$this->layoutData($request->user()),
             'exhibitor' => new Exhibitor,
+            'countries' => ExhibitorPricing::countries(),
             'pageTitle' => 'Ajouter un exposant',
             'formAction' => route('commercial.exhibitors.store'),
             'formMethod' => null,
@@ -100,7 +102,7 @@ class CommercialExhibitorController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->validated($request);
+        $validated = $this->validated($request, true);
 
         $request->validate(['email' => [Rule::unique('users', 'email')]]);
 
@@ -155,6 +157,7 @@ class CommercialExhibitorController extends Controller
         return view('commercial.exhibitors.show', [
             ...$this->layoutData($request->user()),
             'exhibitor' => $exhibitor,
+            'countries' => ExhibitorPricing::countries(),
             'accessStatus' => ! $exhibitor->user ? 'Sans accès' : CommercialInvitation::statusFor($exhibitor->user),
         ]);
     }
@@ -170,6 +173,8 @@ class CommercialExhibitorController extends Controller
         return view('commercial.exhibitors.form', [
             ...$this->layoutData($request->user()),
             'exhibitor' => $exhibitor,
+            'countries' => ExhibitorPricing::countries(),
+            'countryLocked' => $exhibitor->hasPricingActivity(),
             'pageTitle' => 'Modifier un exposant',
             'formAction' => route(
                 'commercial.exhibitors.update',
@@ -185,7 +190,7 @@ class CommercialExhibitorController extends Controller
     ): RedirectResponse {
         $exhibitor = $this->ownedBy($request, $exhibitor);
 
-        $validated = $this->validated($request);
+        $validated = $this->validated($request, false);
         $exhibitor->loadMissing('user');
         if ($exhibitor->user && $exhibitor->user->password === null) {
             $request->validate([
@@ -220,6 +225,14 @@ class CommercialExhibitorController extends Controller
                             "Impossible de réduire le quota : {$used} badges sont déjà enregistrés.",
                     ]);
                 }
+
+                $country = strtoupper(trim((string) ($validated['country_code'] ?? $locked->country_code ?? '')));
+                if ($country !== strtoupper((string) $locked->country_code) && $locked->hasPricingActivity()) {
+                    throw ValidationException::withMessages([
+                        'country_code' => 'Le pays ne peut plus être modifié après une demande tarifée.',
+                    ]);
+                }
+                $validated['country_code'] = $country !== '' ? $country : null;
 
                 $locked->update($validated);
 
@@ -355,7 +368,7 @@ class CommercialExhibitorController extends Controller
         return $exhibitor;
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $creating = false): array
     {
         return $request->validate([
             'company_name' => [
@@ -373,6 +386,12 @@ class CommercialExhibitorController extends Controller
             'phone' => [
                 'required', 'string', 'max:40',
             ],
+
+            'country_code' => [$creating ? 'required' : 'nullable', 'string', 'size:2', function ($attribute, $value, $fail): void {
+                if (filled($value) && ! ExhibitorPricing::isCountryCode($value)) {
+                    $fail('Sélectionnez un pays valide.');
+                }
+            }],
 
             'stand_number' => [
                 'required', 'string', 'max:50',

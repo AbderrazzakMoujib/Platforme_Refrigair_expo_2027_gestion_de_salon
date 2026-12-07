@@ -42,6 +42,8 @@ class OrderService
                 return $existing;
             }
 
+            $currency = $locked->price_currency ?: 'EUR';
+            $countryCode = $locked->price_country_code;
             $snapshot = [
                 'kind' => 'conference_slot',
                 'slot_id' => $locked->id,
@@ -52,15 +54,17 @@ class OrderService
                 'end_time' => $locked->end_time,
                 'source_unit_amount' => $this->money($this->cents($locked->price_excl_tax)),
                 'source_price_basis' => 'ht',
-                'currency' => 'EUR',
+                'country_code' => $countryCode,
+                'currency' => $currency,
+                'price_snapshot' => $this->money($this->cents($locked->price_excl_tax)),
             ];
 
-            return $this->createRequest($user, $exhibitor, $rcNumber, 'EUR', [[
+            return $this->createRequest($user, $exhibitor, $rcNumber, $currency, [[
                 'source' => ['slot_id' => $locked->id],
                 'description' => 'Réservation '.$locked->code,
                 'quantity' => 1,
                 'snapshot' => $snapshot,
-            ]]);
+            ]], $countryCode);
         });
     }
 
@@ -83,6 +87,8 @@ class OrderService
                 return $existing;
             }
 
+            $currency = $locked->currency ?: 'MAD';
+            $countryCode = $locked->country_code;
             $lines = $locked->items->map(fn ($item): array => [
                 'source' => ['equipment_request_item_id' => $item->id],
                 'description' => $item->equipment_name,
@@ -94,13 +100,14 @@ class OrderService
                     'equipment_id' => $item->equipment_id,
                     'name' => $item->equipment_name,
                     'quantity' => (int) $item->quantity,
+                    'country_code' => $countryCode,
                     'source_unit_amount' => $this->money($this->cents($item->unit_price)),
-                    'source_price_basis' => config('orders.price_basis.MAD'),
-                    'currency' => 'MAD',
+                    'source_price_basis' => $currency === 'MAD' ? config('orders.price_basis.MAD') : config('orders.price_basis.EUR'),
+                    'currency' => $currency,
                 ],
             ])->all();
 
-            return $this->createRequest($user, $exhibitor, $rcNumber, 'MAD', $lines);
+            return $this->createRequest($user, $exhibitor, $rcNumber, $currency, $lines, $countryCode);
         });
     }
 
@@ -215,7 +222,7 @@ class OrderService
         });
     }
 
-    private function createRequest(User $user, Exhibitor $exhibitor, string $rcNumber, string $currency, array $lines): Order
+    private function createRequest(User $user, Exhibitor $exhibitor, string $rcNumber, string $currency, array $lines, ?string $countryCode = null): Order
     {
         $order = Order::query()->create([
             'order_number' => 'RE-'.Str::upper(Str::random(12)),
@@ -228,7 +235,12 @@ class OrderService
             'tax_rate' => null,
             'tax_amount' => null,
             'total_ttc' => null,
-            'pricing_snapshot' => ['currency' => $currency, 'status' => 'reference_only'],
+            'pricing_snapshot' => [
+                'country_code' => $countryCode,
+                'currency' => $currency,
+                'status' => 'reference_only',
+                'created_at' => now()->toIso8601String(),
+            ],
         ]);
 
         foreach ($lines as $line) {

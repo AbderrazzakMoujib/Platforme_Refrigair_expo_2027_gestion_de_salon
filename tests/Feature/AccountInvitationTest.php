@@ -133,6 +133,7 @@ class AccountInvitationTest extends TestCase
             'company_name' => 'Atlas Froid', 'contact_name' => 'Samira Atlas',
             'email' => 'samira@example.test', 'phone' => '0600000001',
             'stand_number' => 'A12', 'area_sqm' => 24, 'authorized_badges' => 4,
+            'country_code' => 'MA',
         ])->assertRedirect();
 
         foreach (['nadia@example.test', 'yassine@example.test', 'samira@example.test'] as $email) {

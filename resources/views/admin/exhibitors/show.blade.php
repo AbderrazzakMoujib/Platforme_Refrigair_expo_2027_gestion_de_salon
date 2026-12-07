@@ -177,6 +177,43 @@
 
     </section>
 
+    <section class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <h2 class="text-lg font-bold text-[#0F2347]">Pays et grille tarifaire</h2>
+            <p class="mt-2 text-sm text-slate-600">Pays : <strong>{{ $exhibitor->country_code ? ($countries[$exhibitor->country_code] ?? $exhibitor->country_code) : 'Non renseigné' }}</strong> · Devise applicable : <strong>{{ $exhibitor->country_code === 'MA' ? 'MAD' : ($exhibitor->country_code ? 'EUR' : 'À déterminer') }}</strong></p>
+            @if ($exhibitor->hasPricingActivity())
+                <p class="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Des demandes tarifées existent. Toute correction doit être motivée et ne recalculera pas les opérations historiques.</p>
+            @endif
+            <form method="POST" action="{{ route('admin.exposants.country.update', $exhibitor) }}" class="mt-5 space-y-3">
+                @csrf
+                @method('PATCH')
+                <label for="country_code" class="block text-sm font-semibold text-slate-700">Corriger le pays de l’entreprise</label>
+                <select id="country_code" name="country_code" required class="w-full rounded-xl border-slate-300">
+                    <option value="">Sélectionner un pays</option>
+                    @foreach ($countries as $code => $name)
+                        <option value="{{ $code }}" @selected(old('country_code', $exhibitor->country_code) === $code)>{{ $name }} ({{ $code }})</option>
+                    @endforeach
+                </select>
+                @error('country_code') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
+                <label for="country-reason" class="block text-sm font-semibold text-slate-700">Motif obligatoire de la correction</label>
+                <textarea id="country-reason" name="reason" rows="2" maxlength="500" required class="w-full rounded-xl border-slate-300">{{ old('reason') }}</textarea>
+                @error('reason') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
+                <button class="rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white">Enregistrer la correction</button>
+            </form>
+        </article>
+        <article class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <h2 class="text-lg font-bold text-[#0F2347]">Historique des corrections</h2>
+            @forelse ($exhibitor->countryChanges as $change)
+                <div class="border-b border-slate-100 py-3 last:border-0">
+                    <p class="text-sm font-semibold">{{ $change->old_country_code ?? 'Non renseigné' }} → {{ $change->new_country_code }} · {{ $change->created_at?->format('d/m/Y H:i') }}</p>
+                    <p class="mt-1 text-xs text-slate-500">Par {{ $change->changed_by_name }} — {{ $change->reason }}</p>
+                </div>
+            @empty
+                <p class="mt-3 text-sm text-slate-500">Aucune correction enregistrée.</p>
+            @endforelse
+        </article>
+    </section>
+
     <!-- Liste des Badges -->
     <section class="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
 

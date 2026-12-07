@@ -119,30 +119,36 @@ final class SlotCatalog
     /**
      * Règles affichées dans le programme PDF.
      *
-     * @param  array{conference?: float, lounge?: float}  $prices  tarifs en vigueur (sinon tarifs initiaux)
+     * @param  array{conference?: array{MAD?: mixed, EUR?: mixed}, lounge?: array{MAD?: mixed, EUR?: mixed}}  $prices  tarifs réellement configurés
      */
     public static function rules(string $locale = 'fr', array $prices = []): array
     {
-        $conference = (float) ($prices[SpaceType::Conference->value] ?? self::CONFERENCE_PRICE);
-        $lounge = (float) ($prices[SpaceType::Lounge->value] ?? self::LOUNGE_PRICE);
+        $format = static function (mixed $amount, string $currency, bool $english): string {
+            if (! is_numeric($amount) || (float) $amount <= 0) {
+                return $english ? 'to be confirmed' : 'tarif à confirmer';
+            }
+
+            return $english
+                ? ($currency === 'EUR' ? '€' : 'DH ').number_format((float) $amount, 2, '.', ',')
+                : number_format((float) $amount, 2, ',', ' ').' '.($currency === 'EUR' ? '€' : 'DH');
+        };
+        $rates = static fn (string $space, bool $english): string => $english
+            ? 'Morocco '.$format($prices[$space]['MAD'] ?? null, 'MAD', true).' / International '.$format($prices[$space]['EUR'] ?? null, 'EUR', true)
+            : 'Maroc '.$format($prices[$space]['MAD'] ?? null, 'MAD', false).' / International '.$format($prices[$space]['EUR'] ?? null, 'EUR', false);
 
         if ($locale === 'en') {
-            $en = fn (float $amount) => '€'.number_format($amount, floor($amount) == $amount ? 0 : 2, '.', ',');
-
             return [
-                'Conference room (3–4 February 2027): one-hour slots, 45 minutes presentation, 10 minutes Q&A and 5 minutes changeover; '.$en($conference).' excl. VAT.',
-                'Technology Lounge (2–4 February 2027): two-hour slots including a table/display and a single-sided 55-inch screen; setup takes the first 10 minutes; '.$en($lounge).' excl. VAT.',
+                'Conference room (3–4 February 2027): one-hour slots, 45 minutes presentation, 10 minutes Q&A and 5 minutes changeover; prices excl. VAT: '.$rates(SpaceType::Conference->value, true).'.',
+                'Technology Lounge (2–4 February 2027): two-hour slots including a table/display and a single-sided 55-inch screen; setup takes the first 10 minutes; prices excl. VAT: '.$rates(SpaceType::Lounge->value, true).'.',
                 'Submit your company, speakers, title, summary (maximum five lines) and two preferred slots. Confirmation by email within 48 hours, subject to organizer processing and availability.',
                 'Send presentation slides (PPT or PDF, 16:9) no later than seven days before the exhibition begins, on 26 January 2027.',
                 'Speakers arrive 15 minutes before their session for the technical check.',
             ];
         }
 
-        $fr = fn (float $amount) => number_format($amount, floor($amount) == $amount ? 0 : 2, ',', ' ').' €';
-
         return [
-            'Salle de conférence (3–4 février 2027) : créneaux d’une heure, 45 min de présentation, 10 min de questions-réponses, 5 min de changement ; '.$fr($conference).' HT.',
-            'Lounge des Technologies (2–4 février 2027) : créneaux de deux heures, table ou présentoir et écran ultra-fin 55 pouces simple face ; les 10 premières minutes sont réservées à l’installation ; '.$fr($lounge).' HT.',
+            'Salle de conférence (3–4 février 2027) : créneaux d’une heure, 45 min de présentation, 10 min de questions-réponses, 5 min de changement ; tarifs HT : '.$rates(SpaceType::Conference->value, false).'.',
+            'Lounge des Technologies (2–4 février 2027) : créneaux de deux heures, table ou présentoir et écran ultra-fin 55 pouces simple face ; les 10 premières minutes sont réservées à l’installation ; tarifs HT : '.$rates(SpaceType::Lounge->value, false).'.',
             'Demande : nom de société, intervenants, titre, résumé de 5 lignes maximum et deux créneaux préférés. Confirmation par e-mail sous 48 heures, après traitement par l’organisation et sous réserve de disponibilité.',
             'Support de présentation (PPT ou PDF, format 16:9) à remettre au plus tard le 26 janvier 2027, soit 7 jours avant le salon.',
             'L’intervenant se présente 15 minutes avant son créneau pour le test technique.',

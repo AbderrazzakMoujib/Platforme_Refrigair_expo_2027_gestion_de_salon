@@ -33,9 +33,7 @@
             'print' => 'Imprimer / Enregistrer en PDF',
         ];
 
-    $price = fn ($value) => $en
-        ? '€'.number_format((float) $value, 0, '.', ',')
-        : number_format((float) $value, 0, ',', ' ').' €';
+    $price = fn ($value, $currency) => number_format((float) $value, 2, $en ? '.' : ',', $en ? ',' : ' ').' '.($currency === 'MAD' ? 'DH' : '€');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $locale }}">
@@ -163,7 +161,7 @@
                                 @endif
                             </td>
                             <td class="{{ $slot->status->isTaken() ? 'booked' : 'available' }}">{{ $ownOnly ? ($en ? ucfirst($slot->status->value) : $slot->status->label()) : $slot->status->publicLabel($locale) }}</td>
-                            <td class="price">{{ $price($slot->price_excl_tax) }}</td>
+                            <td class="price">{{ $price($slot->price_excl_tax, $slot->price_currency ?: 'EUR') }}</td>
                         </tr>
                     @endforeach
                 @endforeach

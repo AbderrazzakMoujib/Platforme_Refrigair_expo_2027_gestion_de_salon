@@ -2,8 +2,8 @@
 <x-exhibitor.layout :user="$user" :exhibitor="$exhibitor">
 
 @php
-    $money = fn ($value) =>
-        number_format((float) $value, 2, ',', ' ') . ' DH';
+    $money = fn ($value, $currency = 'MAD') =>
+        number_format((float) $value, 2, ',', ' ') . ' ' . ($currency === 'EUR' ? '€' : 'DH');
 
     $statusLabels = [
         'pending' => 'En attente',
@@ -296,7 +296,7 @@
                                 </td>
 
                                 <td class="whitespace-nowrap px-4 py-4 font-bold text-[#0F2347]">
-                                    {{ $money($order->total_amount) }}
+                                    {{ $money($order->total_amount, $order->currency ?: 'MAD') }}
                                 </td>
 
                                 <td class="px-4 py-4">
@@ -481,12 +481,12 @@
                                             </p>
 
                                             <p class="mt-1 text-xs text-slate-500">
-                                                {{ $item->quantity }} × {{ $money($item->unit_price) }}
+                                                {{ $item->quantity }} × {{ $money($item->unit_price, $selectedRequest->currency ?: 'MAD') }}
                                             </p>
                                         </div>
 
                                         <span class="text-right text-xs font-bold text-[#0F2347]">
-                                            {{ $money($item->subtotal) }}
+                                            {{ $money($item->subtotal, $selectedRequest->currency ?: 'MAD') }}
                                         </span>
 
                                     </div>
@@ -508,7 +508,7 @@
                             Montant total
                         </span>
                         <strong class="text-lg font-extrabold text-blue-700">
-                            {{ $money($selectedRequest->total_amount) }}
+                            {{ $money($selectedRequest->total_amount, $selectedRequest->currency ?: 'MAD') }}
                         </strong>
                     </div>
 

@@ -30,6 +30,8 @@ trait SlotFixtures
             'stand_number' => 'S'.$this->fixtureSequence,
             'area_sqm' => 12,
             'authorized_badges' => 2,
+            // Test accounts use the configured EUR rate unless a pricing test overrides the country.
+            'country_code' => 'FR',
         ]);
 
         if ($withAccount) {

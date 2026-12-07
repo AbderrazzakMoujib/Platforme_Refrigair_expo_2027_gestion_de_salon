@@ -17,6 +17,8 @@ class Slot extends Model
         'start_time',
         'end_time',
         'price_excl_tax',
+        'price_currency',
+        'price_country_code',
         'status',
         'exhibitor_id',
         'commercial_id',
@@ -41,6 +43,7 @@ class Slot extends Model
         return [
             'date' => 'date',
             'price_excl_tax' => 'decimal:2',
+            'price_currency' => 'string',
             'status' => SlotStatus::class,
             'support_uploaded_at' => 'datetime',
             'support_reminder_sent_at' => 'datetime',

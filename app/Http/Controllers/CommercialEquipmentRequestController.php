@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Equipment;
 use App\Models\EquipmentRequest;
+use App\Support\ExhibitorPricing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -389,6 +390,8 @@ class CommercialEquipmentRequestController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $currency = ExhibitorPricing::currency($exhibitor);
+
 
             /*
             |--------------------------------------------------------------------------
@@ -486,11 +489,8 @@ class CommercialEquipmentRequestController extends Controller
                 // Le prix provient exclusivement de la base
                 // de données et jamais du navigateur.
 
-                $priceCents = (int) round(
-
-                    (float) $equipment->price * 100
-
-                );
+                $tariff = ExhibitorPricing::equipment($exhibitor, $equipment);
+                $priceCents = (int) round((float) $tariff['amount'] * 100);
 
 
                 $subtotalCents = $priceCents * $quantity;
@@ -571,6 +571,10 @@ class CommercialEquipmentRequestController extends Controller
                 'exhibitor_id' => $exhibitor->id,
 
                 'status' => 'pending',
+
+                'currency' => $currency,
+
+                'country_code' => strtoupper($exhibitor->country_code),
 
                 'total_amount' => number_format(
 

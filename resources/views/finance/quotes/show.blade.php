@@ -109,6 +109,7 @@
                             <dd class="mt-1.5 break-words font-semibold text-slate-800">{{ $exhibitor->commercial?->name ?? 'Non attribué' }}</dd>
                         </div>
                     </dl>
+                    <p class="mt-3 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900">Pays au dépôt : <strong>{{ $order->pricing_snapshot['country_code'] ?? 'Non connu (opération historique)' }}</strong> · Devise figée : <strong>{{ $order->currency }}</strong></p>
                 </article>
 
                 <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 xl:p-7">

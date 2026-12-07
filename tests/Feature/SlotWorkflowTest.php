@@ -695,12 +695,12 @@ class SlotWorkflowTest extends TestCase
         $content = $csv->streamedContent();
 
         $this->assertStringContainsString(
-            'C2-2;"Salle de conférence";03/02/2027;10:30;11:30;1500,00;Réservé;"Societe Test"',
+            'C2-2;"Salle de conférence";03/02/2027;10:30;11:30;1500,00;EUR;Réservé;"Societe Test"',
             $content
         );
 
         $this->assertStringContainsString(
-            'C2-1;"Salle de conférence";03/02/2027;09:30;10:30;1500,00;Disponible',
+            'C2-1;"Salle de conférence";03/02/2027;09:30;10:30;1500,00;EUR;Disponible',
             $content
         );
 

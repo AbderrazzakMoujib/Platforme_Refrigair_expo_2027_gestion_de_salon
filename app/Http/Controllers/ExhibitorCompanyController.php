@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Exhibitor;
 use App\Models\Salon;
+use App\Support\ExhibitorPricing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -53,9 +55,13 @@ class ExhibitorCompanyController extends Controller
 
     public function profile(Request $request): View
     {
+        $exhibitor = $this->exhibitor($request);
+
         return view('exhibitor.profile.index', [
             'user' => $request->user(),
-            'exhibitor' => $this->exhibitor($request),
+            'exhibitor' => $exhibitor,
+            'countries' => ExhibitorPricing::countries(),
+            'countryLocked' => $exhibitor->hasPricingActivity(),
         ]);
     }
 
@@ -65,6 +71,11 @@ class ExhibitorCompanyController extends Controller
             'contact_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:40'],
+            'country_code' => ['nullable', 'string', 'size:2', function ($attribute, $value, $fail): void {
+                if (filled($value) && ! ExhibitorPricing::isCountryCode($value)) {
+                    $fail('Sélectionnez un pays valide.');
+                }
+            }],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
@@ -102,10 +113,18 @@ class ExhibitorCompanyController extends Controller
                     ->firstOrFail();
                 $previous = $exhibitor->logo;
 
+                $country = strtoupper(trim((string) ($validated['country_code'] ?? $exhibitor->country_code ?? '')));
+                if ($country !== strtoupper((string) $exhibitor->country_code) && $exhibitor->hasPricingActivity()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'country_code' => 'Le pays ne peut plus être modifié après une demande tarifée. Contactez l’Administrateur pour une correction contrôlée.',
+                    ]);
+                }
+
                 // Only contact details and logo are editable from this account.
                 $exhibitor->contact_name = $validated['contact_name'];
                 $exhibitor->email = $validated['email'];
                 $exhibitor->phone = $validated['phone'] ?? null;
+                $exhibitor->country_code = $country !== '' ? $country : null;
                 if ($newLogo !== null) {
                     $exhibitor->logo = $newLogo;
                 }
@@ -120,6 +139,9 @@ class ExhibitorCompanyController extends Controller
                 } catch (Throwable $cleanupException) {
                     report($cleanupException);
                 }
+            }
+            if ($exception instanceof ValidationException) {
+                throw $exception;
             }
             report($exception);
 

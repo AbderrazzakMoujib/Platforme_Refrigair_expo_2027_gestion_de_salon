@@ -171,9 +171,12 @@ class ConferencePricingTest extends TestCase
             ->assertOk()
             ->assertSee('1 750');
 
-        $this->assertStringContainsString('1 750 € HT', SlotCatalog::rules('fr', Space::currentPrices())[0]);
-        $this->assertStringContainsString('€1,750 excl. VAT', SlotCatalog::rules('en', Space::currentPrices())[0]);
-        $this->assertStringContainsString('1 000 € HT', SlotCatalog::rules('fr', Space::currentPrices())[1]);
+        $tariffs = Space::query()->get()->keyBy(fn (Space $space) => $space->type->value)
+            ->map(fn (Space $space) => ['MAD' => $space->priceForCurrency('MAD'), 'EUR' => $space->priceForCurrency('EUR')])
+            ->all();
+        $this->assertStringContainsString('International 1 750,00 €', SlotCatalog::rules('fr', $tariffs)[0]);
+        $this->assertStringContainsString('International €1,750.00', SlotCatalog::rules('en', $tariffs)[0]);
+        $this->assertStringContainsString('International 1 000,00 €', SlotCatalog::rules('fr', $tariffs)[1]);
     }
 
     public function test_exhibitor_planning_has_one_tab_and_panel_per_day_and_valid_script_comments(): void

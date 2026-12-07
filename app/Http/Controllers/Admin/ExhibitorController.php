@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Badge;
 use App\Models\Exhibitor;
 use App\Models\User;
+use App\Support\ExhibitorPricing;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ExhibitorController extends Controller
@@ -203,6 +206,7 @@ class ExhibitorController extends Controller
         $exhibitor->load([
             'commercial:id,name,email,phone,profile_photo',
             'user:id,name,email,is_active',
+            'countryChanges.actor:id,name',
         ])->loadCount('badges');
 
         $badges = $exhibitor
@@ -214,6 +218,41 @@ class ExhibitorController extends Controller
             ...$this->layoutData($request),
             'exhibitor' => $exhibitor,
             'badges' => $badges,
+            'countries' => ExhibitorPricing::countries(),
         ]);
+    }
+
+    public function updateCountry(Request $request, Exhibitor $exhibitor)
+    {
+        $data = $request->validate([
+            'country_code' => ['required', 'string', 'size:2', function ($attribute, $value, $fail): void {
+                if (! ExhibitorPricing::isCountryCode($value)) {
+                    $fail('Sélectionnez un pays ISO valide.');
+                }
+            }],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($request, $exhibitor, $data): void {
+            $locked = Exhibitor::query()->lockForUpdate()->findOrFail($exhibitor->id);
+            $newCountry = strtoupper($data['country_code']);
+            $oldCountry = $locked->country_code ? strtoupper($locked->country_code) : null;
+
+            if ($newCountry === $oldCountry) {
+                return;
+            }
+
+            $locked->forceFill(['country_code' => $newCountry])->saveOrFail();
+            $locked->countryChanges()->create([
+                'old_country_code' => $oldCountry,
+                'new_country_code' => $newCountry,
+                'changed_by' => $request->user()->id,
+                'changed_by_name' => $request->user()->name,
+                'reason' => trim($data['reason']),
+                'created_at' => now(),
+            ]);
+        });
+
+        return back()->with('status', 'Le pays de l’entreprise a été corrigé. Les opérations et devis historiques restent inchangés.');
     }
 }

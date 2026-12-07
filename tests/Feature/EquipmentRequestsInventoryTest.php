@@ -24,6 +24,7 @@ class EquipmentRequestsInventoryTest extends TestCase
             'stand_number' => 'A01',
             'area_sqm' => 12,
             'authorized_badges' => 2,
+            'country_code' => 'MA',
         ]);
 
         return [$commercial, $exhibitor];
@@ -103,6 +104,7 @@ class EquipmentRequestsInventoryTest extends TestCase
             'stand_number' => 'A02',
             'area_sqm' => 12,
             'authorized_badges' => 2,
+            'country_code' => 'MA',
         ]);
         $equipment = $this->equipment('Pièce rare', 1);
 

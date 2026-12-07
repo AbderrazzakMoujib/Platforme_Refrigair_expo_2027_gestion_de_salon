@@ -125,6 +125,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/exposants/{exhibitor}', [ExhibitorController::class, 'show'])
     ->whereNumber('exhibitor')
     ->name('exposants.show');
+    Route::patch('/exposants/{exhibitor}/pays', [ExhibitorController::class, 'updateCountry'])
+    ->whereNumber('exhibitor')
+    ->name('exposants.country.update');
     Route::get('/equipements', [EquipmentController::class, 'index'])
     ->name('equipements.index');
 
@@ -268,6 +271,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Conférences & Lounge des Technologies (consultation)
     Route::get('/conferences', [\App\Http\Controllers\Admin\SlotController::class, 'index'])->name('slots.index');
+    Route::patch('/conferences/espaces/{space}/tarifs', [\App\Http\Controllers\Admin\SlotController::class, 'updatePrices'])->whereNumber('space')->name('slots.prices.update');
     Route::get('/conferences/creneaux/{slot}/support', [\App\Http\Controllers\Admin\SlotController::class, 'downloadSupport'])->whereNumber('slot')->name('slots.support');
     Route::get('/conferences/export/programme-{locale}.pdf', [\App\Http\Controllers\SlotExportController::class, 'pdf'])->whereIn('locale', ['fr', 'en'])->name('slots.export.pdf');
     Route::get('/conferences/export/creneaux.csv', [\App\Http\Controllers\SlotExportController::class, 'csv'])->name('slots.export.csv');
@@ -747,6 +751,27 @@ Route::get(
     [ConferenceCollaborationController::class, 'downloadSupport']
 )->whereNumber('slotRequest')
  ->name('exhibitor.conferences.collaboration.download');
+
+
+Route::get(
+    '/exposant/messagerie',
+    [
+        \App\Http\Controllers\ExhibitorFinanceMessageController::class,
+        'index',
+    ]
+)->name('exhibitor.messages.index');
+
+Route::post(
+    '/exposant/messagerie/devis/{quote}',
+    [
+        \App\Http\Controllers\ExhibitorFinanceMessageController::class,
+        'send',
+    ]
+)
+    ->whereNumber('quote')
+    ->middleware('throttle:20,1')
+    ->name('exhibitor.messages.send');
+
 
 
 });

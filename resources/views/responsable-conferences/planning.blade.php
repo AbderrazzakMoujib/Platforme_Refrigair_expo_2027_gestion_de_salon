@@ -183,10 +183,10 @@
             @foreach ($spaces as $space)
                 @php
                     $isConference = $space->type === \App\Enums\SpaceType::Conference;
-                    $currentPrice = $space->currentPrice();
+                    $currentPrice = $space->priceForCurrency('EUR');
                     $inputValue = (int) old('space_id') === $space->id
                         ? old('price_excl_tax')
-                        : rtrim(rtrim(number_format($currentPrice, 2, '.', ''), '0'), '.');
+                        : ($currentPrice !== null ? rtrim(rtrim(number_format((float) $currentPrice, 2, '.', ''), '0'), '.') : '');
                 @endphp
                 <article class="rounded-xl border {{ $isConference ? 'border-blue-100 bg-blue-50/40' : 'border-teal-100 bg-teal-50/40' }} p-4">
                     <div class="flex items-start justify-between gap-3">
@@ -195,8 +195,9 @@
                             <p class="mt-0.5 text-xs text-slate-500">{{ $isConference ? 'Créneau de 1 heure' : 'Créneau de 2 heures' }}</p>
                         </div>
                         <p class="text-right">
-                            <span class="block text-2xl font-black text-[#0F2347]">{{ \App\Models\Space::formatPrice($currentPrice) }}</span>
-                            <span class="text-xs font-semibold text-slate-500">HT / créneau</span>
+                            <span class="block text-2xl font-black text-[#0F2347]">{{ $currentPrice !== null && (float) $currentPrice > 0 ? \App\Models\Space::formatPrice((float) $currentPrice) : 'Tarif à confirmer' }}</span>
+                            <span class="text-xs font-semibold text-slate-500">International EUR HT / créneau</span>
+                            <span class="mt-1 block text-xs font-semibold text-slate-500">Maroc MAD : {{ $space->price_mad !== null && (float) $space->price_mad > 0 ? \App\Support\ExhibitorPricing::format($space->price_mad, 'MAD') : 'Tarif à confirmer' }}</span>
                         </p>
                     </div>
 

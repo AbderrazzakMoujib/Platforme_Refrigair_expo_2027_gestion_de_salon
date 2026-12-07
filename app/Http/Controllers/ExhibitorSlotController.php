@@ -14,6 +14,7 @@ use App\Services\SlotService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -114,11 +115,12 @@ class ExhibitorSlotController extends Controller
 
     public function store(SubmitSlotRequestForm $request): RedirectResponse
     {
-        $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
-
-        $slotRequest = $exhibitor->slotRequests()->create(
-            $request->validated() + ['status' => SlotRequestStatus::Pending]
-        );
+        $slotRequest = DB::transaction(function () use ($request): SlotRequest {
+            $exhibitor = $request->user()->exhibitorProfile()->lockForUpdate()->firstOrFail();
+            return $exhibitor->slotRequests()->create(
+                $request->validated() + ['status' => SlotRequestStatus::Pending]
+            );
+        });
 
         app(ConferenceManagerNotificationService::class)->newRequest($slotRequest);
 

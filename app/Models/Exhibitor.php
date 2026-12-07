@@ -24,6 +24,7 @@ class Exhibitor extends Model
         'stand_number',
         'area_sqm',
         'authorized_badges',
+        'country_code',
         'logo',
     ];
 
@@ -80,6 +81,11 @@ class Exhibitor extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function equipmentRequests(): HasMany
+    {
+        return $this->hasMany(EquipmentRequest::class);
+    }
+
     /** Créneaux de conférence / lounge attribués à l'exposant. */
     public function slots(): HasMany
     {
@@ -89,6 +95,19 @@ class Exhibitor extends Model
     public function slotRequests(): HasMany
     {
         return $this->hasMany(SlotRequest::class);
+    }
+
+    public function countryChanges(): HasMany
+    {
+        return $this->hasMany(ExhibitorCountryChange::class)->latest('id');
+    }
+
+    /** The tariff country is fixed once any priced request or quote exists. */
+    public function hasPricingActivity(): bool
+    {
+        return $this->orders()->exists()
+            || $this->equipmentRequests()->exists()
+            || $this->slotRequests()->where('status', \App\Enums\SlotRequestStatus::Accepted->value)->exists();
     }
 
     public function getLogoUrlAttribute(): ?string

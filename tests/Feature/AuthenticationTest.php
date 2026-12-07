@@ -111,6 +111,7 @@ class AuthenticationTest extends TestCase
             'stand_number' => 'A12',
             'area_sqm' => '24.5',
             'authorized_badges' => '3',
+            'country_code' => 'FR',
             'password' => 'secure-password',
             'password_confirmation' => 'secure-password',
         ];
@@ -240,6 +241,7 @@ class AuthenticationTest extends TestCase
             'stand_number' => 'D4',
             'area_sqm' => 18,
             'authorized_badges' => 4,
+            'country_code' => 'FR',
         ];
 
         $this->actingAs($commercial)

@@ -263,7 +263,7 @@
 
                 <p class="mt-2 text-2xl font-extrabold text-[#0F2347]">
 
-                    {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }} DH
+                    {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }} {{ $equipmentRequest->currency ?: 'MAD' }}
 
                 </p>
 
@@ -393,13 +393,13 @@
 
                                         <td class="whitespace-nowrap px-4 py-4 text-slate-600">
 
-                                            {{ number_format((float) $item->unit_price, 2, ',', ' ') }} DH
+                                            {{ number_format((float) $item->unit_price, 2, ',', ' ') }} {{ $equipmentRequest->currency ?: 'MAD' }}
 
                                         </td>
 
                                         <td class="whitespace-nowrap px-5 py-4 text-right font-bold text-[#0F2347]">
 
-                                            {{ number_format((float) $item->subtotal, 2, ',', ' ') }} DH
+                                            {{ number_format((float) $item->subtotal, 2, ',', ' ') }} {{ $equipmentRequest->currency ?: 'MAD' }}
 
                                         </td>
 
@@ -434,7 +434,7 @@
 
                         <span class="text-2xl font-extrabold text-blue-700">
 
-                            {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }} DH
+                            {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }} {{ $equipmentRequest->currency ?: 'MAD' }}
 
                         </span>
 

@@ -484,6 +484,6 @@
     refresh();
 
     // Actualisation toutes les 5 secondes
-    setInterval(refresh, 5000);
+    setInterval(refresh, 15000);
 })();
 </script>

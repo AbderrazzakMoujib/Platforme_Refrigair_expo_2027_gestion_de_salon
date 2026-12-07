@@ -33,12 +33,20 @@ class SlotExportController extends Controller
             ? Slot::query()->with(['space:id,type,name', 'exhibitor:id,company_name'])->where('exhibitor_id', $exhibitorId)->ordered()->get()
             : $this->visibleSlots($request);
 
+        $spaces = Space::query()->orderBy('id')->get();
+        $tariffs = $spaces->keyBy(fn (Space $space) => $space->type->value)
+            ->map(fn (Space $space) => [
+                'MAD' => $space->priceForCurrency('MAD'),
+                'EUR' => $space->priceForCurrency('EUR'),
+            ])
+            ->all();
+
         $data = [
             'locale' => $locale,
             'ownOnly' => $exhibitorId !== null,
             'days' => $slots->groupBy(fn (Slot $slot) => $slot->date->toDateString()),
-            'spaces' => Space::query()->orderBy('id')->get(),
-            'rules' => SlotCatalog::rules($locale, Space::currentPrices()),
+            'spaces' => $spaces,
+            'rules' => SlotCatalog::rules($locale, $tariffs),
             'generatedAt' => now(),
             'printable' => false,
             'logoDataUri' => $this->logoDataUri(),
@@ -71,7 +79,7 @@ class SlotExportController extends Controller
             // BOM UTF-8 + séparateur « ; » : ouverture directe dans Excel (paramètres FR).
             fwrite($out, "\xEF\xBB\xBF");
 
-            fputcsv($out, ['Code', 'Espace', 'Date', 'Début', 'Fin', 'Prix HT (EUR)', 'Statut', 'Exposant', 'Titre', 'Intervenants', 'Support envoyé', 'Notes', 'Type de titulaire', 'Contact', 'E-mail contact', 'Téléphone contact'], ';', '"', '');
+            fputcsv($out, ['Code', 'Espace', 'Date', 'Début', 'Fin', 'Prix HT', 'Devise', 'Statut', 'Exposant', 'Titre', 'Intervenants', 'Support envoyé', 'Notes', 'Type de titulaire', 'Contact', 'E-mail contact', 'Téléphone contact'], ';', '"', '');
 
             foreach ($slots as $slot) {
                 fputcsv($out, [
@@ -81,6 +89,7 @@ class SlotExportController extends Controller
                     $slot->start_label,
                     $slot->end_label,
                     number_format((float) $slot->price_excl_tax, 2, ',', ''),
+                    $slot->price_currency ?: 'EUR',
                     $slot->status->label(),
                     $this->safeCell($slot->holder_name),
                     $this->safeCell($slot->title),

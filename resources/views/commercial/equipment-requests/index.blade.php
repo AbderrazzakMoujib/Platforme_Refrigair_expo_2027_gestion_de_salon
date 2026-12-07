@@ -528,7 +528,7 @@
 
                                     <span class="font-bold text-[#0F2347]">
 
-                                        {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }} DH
+                                        {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }} {{ $equipmentRequest->currency ?: 'MAD' }}
 
                                     </span>
 

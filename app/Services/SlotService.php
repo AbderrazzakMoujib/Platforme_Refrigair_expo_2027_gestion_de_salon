@@ -12,6 +12,7 @@ use App\Models\SlotRequest;
 use App\Models\SlotRequestDecision;
 use App\Models\Space;
 use App\Models\User;
+use App\Support\ExhibitorPricing;
 use App\Notifications\ConferenceCollaborationNotification;
 use App\Notifications\SlotConfirmedNotification;
 use App\Notifications\SlotRequestRejectedNotification;
@@ -61,6 +62,7 @@ class SlotService
             $status = SlotStatus::from($data['status']);
             $exhibitorId = ! empty($data['exhibitor_id']) ? (int) $data['exhibitor_id'] : null;
             $exhibitorName = $exhibitorId ? null : (trim((string) ($data['exhibitor_name'] ?? '')) ?: null);
+            $newHolder = ! $this->sameHolder($locked, $exhibitorId, $exhibitorName);
 
             // Réservation validée (demande acceptée) : seul le Responsable Conférences
             // peut l'annuler. Le commercial peut corriger ses informations, pas son
@@ -96,6 +98,22 @@ class SlotService
 
             $canBeNotified = $exhibitorId !== null || $contact['contact_email'] !== null;
 
+            $priceSnapshot = [];
+            if ($status === SlotStatus::Available) {
+                $priceSnapshot = ['price_currency' => 'EUR', 'price_country_code' => null];
+            } elseif ($newHolder && $exhibitorId !== null) {
+                $exhibitor = Exhibitor::query()->lockForUpdate()->findOrFail($exhibitorId);
+                $tariff = ExhibitorPricing::conference($exhibitor, $locked->space()->firstOrFail());
+                $priceSnapshot = [
+                    'price_excl_tax' => $tariff['amount'],
+                    'price_currency' => $tariff['currency'],
+                    'price_country_code' => strtoupper($exhibitor->country_code),
+                ];
+            } elseif ($newHolder) {
+                // External recipients have no exhibitor country; preserve the existing EUR catalog convention.
+                $priceSnapshot = ['price_currency' => 'EUR', 'price_country_code' => null];
+            }
+
             $wasConfirmed = $status->isSold()
                 && $canBeNotified
                 && (! $locked->status->isSold() || ! $this->sameHolder($locked, $exhibitorId, $exhibitorName));
@@ -119,7 +137,7 @@ class SlotService
                 default => $commercial->id,
             };
 
-            $locked->update($contact + [
+            $locked->update($contact + $priceSnapshot + [
                 'status' => $status,
                 'exhibitor_id' => $exhibitorId,
                 'commercial_id' => $slotCommercialId,
@@ -381,7 +399,15 @@ class SlotService
             return Slot::query()
                 ->where('space_id', $locked->id)
                 ->whereIn('status', [SlotStatus::Available->value, SlotStatus::Option->value])
-                ->update(['price_excl_tax' => $price, 'updated_at' => now()]);
+                ->where(function ($query): void {
+                    $query->whereNull('price_currency')->orWhere('price_currency', 'EUR');
+                })
+                ->update([
+                    'price_excl_tax' => $price,
+                    'price_currency' => 'EUR',
+                    'price_country_code' => null,
+                    'updated_at' => now(),
+                ]);
         });
     }
 
@@ -696,6 +722,7 @@ class SlotService
 
             $this->resetHolderData($slot);
             $exhibitor = Exhibitor::query()->findOrFail($lockedRequest->exhibitor_id);
+            $tariff = ExhibitorPricing::conference($exhibitor, $slot->space()->firstOrFail());
             $processedAt = now();
 
             $slot->update([
@@ -710,6 +737,9 @@ class SlotService
                 'title' => $lockedRequest->title,
                 'summary' => $lockedRequest->summary,
                 'speakers' => $lockedRequest->speakers,
+                'price_excl_tax' => $tariff['amount'],
+                'price_currency' => $tariff['currency'],
+                'price_country_code' => strtoupper($exhibitor->country_code),
             ]);
 
             $lockedRequest->update([
@@ -838,8 +868,17 @@ class SlotService
             'available' => $slots->filter(fn (Slot $slot) => $slot->status === SlotStatus::Available)->count(),
             'revenue' => (float) $sold->sum(fn (Slot $slot) => (float) $slot->price_excl_tax),
             'collected' => (float) $paid->sum(fn (Slot $slot) => (float) $slot->price_excl_tax),
+            'revenue_by_currency' => $this->totalsByCurrency($sold),
+            'collected_by_currency' => $this->totalsByCurrency($paid),
             'fill_rate' => $total > 0 ? round($sold->count() / $total * 100, 1) : 0.0,
         ];
+    }
+
+    private function totalsByCurrency(Collection $slots): array
+    {
+        return $slots->groupBy(fn (Slot $slot) => $slot->price_currency ?: 'EUR')
+            ->map(fn (Collection $group) => (float) $group->sum(fn (Slot $slot) => (float) $slot->price_excl_tax))
+            ->all();
     }
 
     /** Efface le support (fichier compris) et l'historique des rappels du titulaire précédent. */

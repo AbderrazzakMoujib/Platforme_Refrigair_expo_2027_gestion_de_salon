@@ -825,7 +825,7 @@
 
                                     <td class="whitespace-nowrap px-3 py-4 text-slate-700">
                                         {{ number_format((float) $order->total_amount, 2, ',', ' ') }}
-                                        DH
+                                        {{ $order->currency ?: 'MAD' }}
                                     </td>
 
                                     <td class="px-3 py-4">

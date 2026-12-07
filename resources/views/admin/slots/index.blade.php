@@ -3,10 +3,12 @@
     use App\Enums\SpaceType;
     use Illuminate\Support\Carbon;
 
-    $eur = fn ($value) => number_format((float) $value, 0, ',', ' ').' €';
+    $eur = fn ($value, $currency = 'EUR') => number_format((float) $value, 2, ',', ' ').' '.($currency === 'MAD' ? 'DH' : '€');
+    $currencyTotals = fn ($totals) => collect($totals)->map(fn ($amount, $currency) => $eur($amount, $currency))->values()->join(' · ') ?: '—';
     $pct = fn ($value) => number_format((float) $value, 1, ',', ' ').' %';
     $icon = fn (string $name) => asset('assets/conferences/icons/'.$name.'.svg');
-    $prices = \App\Models\Space::currentPrices();
+    $spacesByType = \App\Models\Space::query()->get()->keyBy(fn ($space) => $space->type->value);
+    $tariff = fn ($amount, $currency) => is_numeric($amount) && (float) $amount > 0 ? $eur($amount, $currency) : 'Tarif à confirmer';
 
     $total = $stats['total'];
     $spaceStats = collect($stats['spaces']);
@@ -59,8 +61,8 @@
         ['label' => 'Disponibles', 'value' => $availableCount, 'icon' => 'calendar-check', 'color' => 'text-emerald-700', 'tint' => 'bg-emerald-50'],
         ['label' => 'En option', 'value' => $optionCount, 'icon' => 'hourglass', 'color' => 'text-orange-600', 'tint' => 'bg-orange-50'],
         ['label' => 'Payés', 'value' => $paidCount, 'icon' => 'check-circle', 'color' => 'text-violet-700', 'tint' => 'bg-violet-50'],
-        ['label' => 'CA réservé HT', 'value' => $eur($total['revenue']), 'icon' => 'coins', 'color' => 'text-blue-700', 'tint' => 'bg-blue-50'],
-        ['label' => 'CA encaissé HT', 'value' => $eur($total['collected']), 'icon' => 'wallet', 'color' => 'text-emerald-700', 'tint' => 'bg-emerald-50'],
+        ['label' => 'CA réservé HT', 'value' => $currencyTotals($total['revenue_by_currency']), 'icon' => 'coins', 'color' => 'text-blue-700', 'tint' => 'bg-blue-50'],
+        ['label' => 'CA encaissé HT', 'value' => $currencyTotals($total['collected_by_currency']), 'icon' => 'wallet', 'color' => 'text-emerald-700', 'tint' => 'bg-emerald-50'],
     ];
 @endphp
 
@@ -100,6 +102,33 @@
         </header>
 
         {{-- 7 indicateurs : toujours calculés depuis la base de données --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="space-pricing-heading">
+            <div class="mb-4">
+                <h2 id="space-pricing-heading" class="text-lg font-extrabold text-[#0F2347]">Grilles tarifaires par espace</h2>
+                <p class="mt-1 text-sm text-slate-500">Saisissez séparément le tarif Maroc en MAD et le tarif international en EUR. Les réservations déjà attribuées conservent leur prix validé.</p>
+            </div>
+            <div class="grid gap-4 xl:grid-cols-2">
+                @foreach ($spaces as $space)
+                    <form method="POST" action="{{ route('admin.slots.prices.update', $space) }}" class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        @csrf
+                        @method('PATCH')
+                        <h3 class="font-bold text-[#0F2347]">{{ $space->name }}</h3>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                            <label class="text-xs font-semibold text-slate-600">Maroc (MAD)
+                                <input type="number" name="price_mad" min="0.01" step="0.01" value="{{ old('price_mad', $space->price_mad) }}" class="mt-1 min-h-11 w-full rounded-lg border-slate-300 text-sm" placeholder="Tarif à confirmer">
+                            </label>
+                            <label class="text-xs font-semibold text-slate-600">International (EUR HT)
+                                <input type="number" name="price_excl_tax" min="0.01" step="0.01" value="{{ old('price_excl_tax', $space->price_excl_tax) }}" class="mt-1 min-h-11 w-full rounded-lg border-slate-300 text-sm" placeholder="Tarif à confirmer">
+                            </label>
+                        </div>
+                        <button class="mt-3 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-bold text-white">Enregistrer les tarifs</button>
+                    </form>
+                @endforeach
+            </div>
+            @error('price_mad') <p class="mt-3 text-sm text-red-700">{{ $message }}</p> @enderror
+            @error('price_excl_tax') <p class="mt-3 text-sm text-red-700">{{ $message }}</p> @enderror
+        </section>
+
         <section class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7" aria-label="Indicateurs">
             @foreach ($cards as $card)
                 <article class="min-w-0 rounded-2xl border border-blue-100 bg-white px-3 py-3.5 shadow-sm">
@@ -133,7 +162,10 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <h3 class="font-extrabold text-[#0F2347]">{{ $space['label'] }}</h3>
-                                        <p class="text-xs text-slate-500">{{ $conference ? '1 heure · '.$eur($prices['conference']).' HT' : '2 heures · '.$eur($prices['lounge']).' HT' }} / créneau</p>
+                        @php
+                            $configuredSpace = $spacesByType->get($conference ? 'conference' : 'lounge');
+                        @endphp
+                        <p class="text-xs text-slate-500">{{ $conference ? '1 heure' : '2 heures' }} · Maroc {{ $tariff($configuredSpace?->price_mad, 'MAD') }} · International {{ $tariff($configuredSpace?->price_excl_tax, 'EUR') }} HT / créneau</p>
                                     </div>
                                     <div class="text-right">
                                         <p class="text-lg font-extrabold text-[#0F2347]">{{ $space['sold'] }} / {{ $space['total'] }}</p>
@@ -143,7 +175,7 @@
                                 <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="{{ $space['label'] }}" aria-valuenow="{{ $space['sold'] }}" aria-valuemin="0" aria-valuemax="{{ $space['total'] }}">
                                     <div class="h-full rounded-full {{ $conference ? 'bg-[#2563EB]' : 'bg-[#0D9488]' }}" style="width: {{ $ratio }}%"></div>
                                 </div>
-                                <p class="mt-2 text-right text-sm font-extrabold {{ $conference ? 'text-blue-700' : 'text-teal-700' }}">{{ $eur($space['revenue']) }} HT</p>
+                        <p class="mt-2 text-right text-sm font-extrabold {{ $conference ? 'text-blue-700' : 'text-teal-700' }}">{{ $currencyTotals($space['revenue_by_currency']) }} HT</p>
                             </div>
                         </div>
                     @endforeach
@@ -241,7 +273,7 @@
                                     <td class="whitespace-nowrap px-3 py-3 font-semibold text-slate-700">{{ $slot->time_range }}</td>
                                     <td class="max-w-44 truncate px-3 py-3 font-bold text-[#0F2347]" title="{{ $slot->holder_name }}">{{ $slot->holder_name ?? '—' }}</td>
                                     <td class="px-3 py-3"><span class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 {{ $statusStyle[$slot->status->value] ?? 'bg-slate-100 text-slate-600 ring-slate-200' }}">{{ $slot->status->label() }}</span></td>
-                                    <td class="whitespace-nowrap px-3 py-3 text-right font-semibold text-slate-700">{{ $eur($slot->price_excl_tax) }}</td>
+                            <td class="whitespace-nowrap px-3 py-3 text-right font-semibold text-slate-700">{{ $eur($slot->price_excl_tax, $slot->price_currency ?: 'EUR') }}</td>
                                     <td class="px-3 py-3 text-center">
                                         <details class="relative inline-block text-left">
                                             <summary class="inline-flex cursor-pointer list-none items-center gap-1 rounded-lg px-2 py-1 text-blue-700 hover:bg-blue-50" aria-label="Consulter {{ $slot->code }}">
@@ -304,8 +336,12 @@
                 @if ($selectedDay)
                     <div class="mt-4 grid grid-cols-[43px_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 text-[10px] sm:text-xs">
                         <div class="rounded-lg bg-slate-100 py-3 text-center font-extrabold text-[#0F2347]">Heure</div>
-                        <div class="rounded-lg bg-blue-50 px-1 py-2 text-center font-extrabold text-blue-900">Salle de conférence <span class="block font-medium">1 h · {{ $eur($prices['conference']) }}</span></div>
-                        <div class="rounded-lg bg-teal-50 px-1 py-2 text-center font-extrabold text-teal-900">Lounge des Technologies <span class="block font-medium">2 h · {{ $eur($prices['lounge']) }}</span></div>
+                        @php
+                            $conferenceTariffs = $spacesByType->get('conference');
+                            $loungeTariffs = $spacesByType->get('lounge');
+                        @endphp
+                        <div class="rounded-lg bg-blue-50 px-1 py-2 text-center font-extrabold text-blue-900">Salle de conférence <span class="block font-medium">1 h · MA {{ $tariff($conferenceTariffs?->price_mad, 'MAD') }} / Intl {{ $tariff($conferenceTariffs?->price_excl_tax, 'EUR') }}</span></div>
+                        <div class="rounded-lg bg-teal-50 px-1 py-2 text-center font-extrabold text-teal-900">Lounge des Technologies <span class="block font-medium">2 h · MA {{ $tariff($loungeTariffs?->price_mad, 'MAD') }} / Intl {{ $tariff($loungeTariffs?->price_excl_tax, 'EUR') }}</span></div>
 
                         <div class="relative" style="height: {{ $timelineHeight }}px">
                             @foreach ($times as $time)
@@ -370,8 +406,8 @@
                                 <td class="py-3 text-xs text-slate-600">{{ implode(', ', $holder['codes']) }}</td>
                                 <td class="py-3 text-slate-700">{{ $holder['conference'] }}</td>
                                 <td class="py-3 text-slate-700">{{ $holder['lounge'] }}</td>
-                                <td class="py-3 text-right font-bold text-slate-800">{{ $eur($holder['revenue']) }}</td>
-                                <td class="py-3 text-right font-bold text-emerald-700">{{ $eur($holder['collected']) }}</td>
+                            <td class="py-3 text-right font-bold text-slate-800">{{ $currencyTotals($holder['revenue_by_currency']) }}</td>
+                            <td class="py-3 text-right font-bold text-emerald-700">{{ $currencyTotals($holder['collected_by_currency']) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="py-6 text-center text-slate-500">Aucune réservation pour le moment.</td></tr>

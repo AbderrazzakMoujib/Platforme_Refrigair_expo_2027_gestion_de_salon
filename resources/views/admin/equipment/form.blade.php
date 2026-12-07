@@ -12,6 +12,6 @@
         route-prefix="admin.equipements"
         dashboard-route="admin.index"
         space-label="Administration"
+        :show-international-price="true"
     />
-
 </x-admin.layout>

@@ -20,6 +20,7 @@ class Equipment extends Model
         'quantity_available',
         'image_path',
         'is_active',
+        'price_eur',
         'commercial_id',
     ];
 
@@ -27,6 +28,8 @@ class Equipment extends Model
     {
         return [
             'price' => 'decimal:2',
+            'price_eur' => 'decimal:2',
+            'price_mad' => 'decimal:2',
             'quantity_available' => 'integer',
             'is_active' => 'boolean',
         ];

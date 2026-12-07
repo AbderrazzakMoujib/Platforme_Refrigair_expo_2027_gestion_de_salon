@@ -2,8 +2,9 @@
     use App\Enums\SlotRequestStatus;
     use App\Enums\SlotStatus;
     use Illuminate\Support\Carbon;
-    $money = fn ($amount) =>
-        number_format((float) $amount, 0, ',', ' ') . ' € HT';
+    $money = fn ($tariff) => $tariff
+        ? number_format((float) $tariff['amount'], 2, ',', ' ') . ' ' . ($tariff['currency'] === 'MAD' ? 'DH' : '€') . ' HT'
+        : 'Tarif à confirmer';
     $allSlots = collect($planning)
         ->flatMap(fn ($days) => collect($days)
             ->flatMap(fn ($slots) => collect($slots)))
@@ -63,7 +64,11 @@
     $selectedSlot = (int) old('first_choice_slot_id', $linkedSlot?->id ?? 0);
     $selectedSecondSlot = (int) old('second_choice_slot_id', 0);
     // Tarifs en vigueur, modifiables par le Responsable Conférences.
-    $prices = \App\Models\Space::currentPrices();
+    $spacesByType = \App\Models\Space::query()->get()->keyBy(fn ($space) => $space->type->value);
+    $prices = [
+        'conference' => isset($spacesByType['conference']) ? \App\Support\ExhibitorPricing::conferenceForDisplay($exhibitor, $spacesByType['conference']) : null,
+        'lounge' => isset($spacesByType['lounge']) ? \App\Support\ExhibitorPricing::conferenceForDisplay($exhibitor, $spacesByType['lounge']) : null,
+    ];
     $spaces = [
         'conference' => 'Salle de conférence',
         'lounge' => 'Lounge des Technologies',

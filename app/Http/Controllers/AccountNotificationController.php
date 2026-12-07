@@ -125,6 +125,46 @@ class AccountNotificationController extends Controller
 
         $data = $item->data ?? [];
 
+        // Notifications dyal devis Finance
+if (
+    $user->role === UserRole::Exposant
+    && in_array($data['type'] ?? null, [
+        'quote_requested',
+        'quote_approved',
+        'quote_refused',
+        'quote_issued',
+        'quote_message',
+        'quote_revision_requested',
+        'quote_accepted',
+    ], true)
+) {
+    $quoteId = $data['quote_id'] ?? null;
+
+if (
+    is_scalar($quoteId)
+    && ctype_digit((string) $quoteId)
+    && (int) $quoteId > 0
+) {
+    $exhibitor = $user->exhibitorProfile()->first();
+
+    $ownsQuote = $exhibitor
+        && \App\Models\Quote::query()
+            ->whereKey((int) $quoteId)
+            ->whereHas('order', fn ($q) =>
+                $q->where('exhibitor_id', $exhibitor->id)
+            )
+            ->exists();
+
+    if ($ownsQuote) {
+        return redirect()->route('exhibitor.messages.index', [
+            'quote' => (int) $quoteId,
+        ]);
+    }
+}
+
+return redirect()->route('exhibitor.quotes.index');
+}
+
         $fallback = route(
             $this->routePrefix($request) . '.index'
         );

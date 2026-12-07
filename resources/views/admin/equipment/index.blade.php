@@ -384,9 +384,10 @@
 
                             <!-- PRICE -->
                             <td class="px-5 py-5">
-                                <span class="whitespace-nowrap font-bold text-[#0F2347]">
-                                    {{ number_format((float) $item->price, 2, ',', ' ') }} DH
-                                </span>
+                                <div class="space-y-1 whitespace-nowrap">
+                                    <p class="font-bold text-[#0F2347]">Maroc : {{ (float) $item->price > 0 ? number_format((float) $item->price, 2, ',', ' ').' DH' : 'Tarif à confirmer' }}</p>
+                                    <p class="text-xs font-semibold text-slate-500">International : {{ (float) $item->price_eur > 0 ? number_format((float) $item->price_eur, 2, ',', ' ').' €' : 'Tarif à confirmer' }}</p>
+                                </div>
                             </td>
 
                             <!-- QUANTITY -->

@@ -85,6 +85,12 @@
             'active' => request()->routeIs('exhibitor.programme.*'),
         ],
         [
+    'label' => 'Messagerie',
+    'icon' => 'headset',
+    'url' => route('exhibitor.messages.index'),
+    'active' => request()->routeIs('exhibitor.messages.*'),
+],
+        [
             'label' => 'Assistance',
             'icon' => 'headset',
             'url' => route('exhibitor.support.index'),

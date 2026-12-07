@@ -1,6 +1,7 @@
 @php
     use App\Enums\SlotStatus;
-    $money = fn ($n) => number_format((float) $n, 0, ',', ' ').' €';
+$money = fn ($n, $currency = 'EUR') => number_format((float) $n, 2, ',', ' ').' '.($currency === 'MAD' ? 'DH' : '€');
+$currencyTotals = fn ($totals) => collect($totals)->map(fn ($amount, $currency) => $money($amount, $currency))->values()->join(' · ') ?: '—';
     $total = $stats['total'];
     $reservedCount = $slots->filter(fn ($s) => $s->status === SlotStatus::Reserved)->count();
     $paidCount = $slots->filter(fn ($s) => $s->status === SlotStatus::Paid)->count();
@@ -50,8 +51,8 @@
                 ['Réservés', $reservedCount, 'calendar-check', 'text-emerald-700', 'bg-emerald-50'],
                 ['Disponibles', $total['available'], 'calendar-days', 'text-blue-700', 'bg-blue-50'],
                 ['Options', $total['options'], 'hourglass', 'text-amber-600', 'bg-amber-50'],
-                ['CA réservé HT', $money($total['revenue']), 'wallet', 'text-violet-700', 'bg-violet-50'],
-                ['CA encaissé HT', $money($total['collected']), 'coins', 'text-emerald-700', 'bg-emerald-50'],
+['CA réservé HT', $currencyTotals($total['revenue_by_currency']), 'wallet', 'text-violet-700', 'bg-violet-50'],
+['CA encaissé HT', $currencyTotals($total['collected_by_currency']), 'coins', 'text-emerald-700', 'bg-emerald-50'],
             ] as [$label, $value, $iconName, $tone, $bg])
                 <article class="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <span class="grid size-12 shrink-0 place-items-center rounded-xl {{ $bg }}"><img src="{{ $icon($iconName) }}" class="size-6" alt=""></span>
@@ -65,12 +66,13 @@
                 @php
                     $isConference = $key === 'conference';
                     $pct = $spaceStats['total'] ? round($spaceStats['sold'] * 100 / $spaceStats['total']) : 0;
+                    $space = $spaces->first(fn ($candidate) => $candidate->type->value === $key);
                 @endphp
                 <article class="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
                     <div class="flex items-center gap-3">
                         <span class="grid size-12 shrink-0 place-items-center rounded-full {{ $isConference ? 'bg-blue-50' : 'bg-emerald-50' }}"><img src="{{ $icon($isConference ? 'users' : 'layers') }}" class="size-6" alt=""></span>
                         <div class="min-w-0 flex-1"><h2 class="font-extrabold text-[#0F2347]">{{ $spaceStats['label'] }}</h2><p class="text-xs text-slate-500">{{ $spaceStats['sold'] }} / {{ $spaceStats['total'] }} créneaux vendus</p></div>
-                        <span class="rounded-lg px-3 py-1.5 text-xs font-bold {{ $isConference ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $money($isConference ? 1500 : 1000) }} HT / créneau</span>
+<span class="rounded-lg px-3 py-1.5 text-xs font-bold {{ $isConference ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700' }}">Maroc {{ $space->price_mad && (float) $space->price_mad > 0 ? $money($space->price_mad, 'MAD') : 'Tarif à confirmer' }} · International {{ $space->price_excl_tax && (float) $space->price_excl_tax > 0 ? $money($space->price_excl_tax, 'EUR') : 'Tarif à confirmer' }}</span>
                     </div>
                     <div class="mt-3 flex items-center gap-3 pl-0 sm:pl-14">
                         <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full {{ $isConference ? 'bg-blue-600' : 'bg-emerald-500' }}" style="width: {{ $pct }}%"></div></div>
@@ -107,7 +109,7 @@
                                     @foreach ($spaces as $space)
                                         <th class="p-3 font-extrabold text-[#0F2347] {{ $space->type->value === 'conference' ? 'bg-blue-50' : 'bg-emerald-50' }}">
                                             <span class="flex items-center gap-2"><img src="{{ $icon($space->type->value === 'conference' ? 'users' : 'layers') }}" class="size-5" alt="">{{ $space->type->label() }}</span>
-                                            <span class="mt-1 block font-medium text-slate-500">{{ ($space->type->value === 'conference' ? '1 h · ' : '2 h · ').$money($space->currentPrice()).' HT' }}</span>
+<span class="mt-1 block font-medium text-slate-500">{{ $space->type->value === 'conference' ? '1 h' : '2 h' }} par créneau</span>
                                         </th>
                                     @endforeach
                                 </tr></thead>
@@ -170,7 +172,7 @@
                                         <td class="p-3">{{ $slot->space->type->label() }}</td>
                                         <td class="p-3 font-semibold">{{ $slotHolderVisible ? ($slot->holder_name ?: 'Réservation confirmée') : 'Réservation confirmée' }}</td>
                                         <td class="p-3"><span class="rounded-full px-2 py-1 font-bold {{ $slot->status->pillClasses() }}">{{ $slot->status->label() }}</span></td>
-                                        <td class="p-3 whitespace-nowrap">{{ $money($slot->price_excl_tax) }}</td>
+<td class="p-3 whitespace-nowrap">{{ $money($slot->price_excl_tax, $slot->price_currency ?: 'EUR') }}</td>
                                         <td class="p-3">@if ($slot->status->isTaken() && $slotHolderVisible)<button type="button" data-slot-dialog="slot-dialog-{{ $slot->id }}" class="font-bold text-blue-700 hover:underline">Voir / Modifier</button>@else<span class="text-slate-400">Lecture seule</span>@endif</td>
                                     </tr>
                                 @empty
@@ -228,7 +230,7 @@
         <dialog id="slot-dialog-{{ $slot->id }}" class="m-auto w-[calc(100%-2rem)] max-w-2xl rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/60" aria-labelledby="dialog-title-{{ $slot->id }}">
             <div class="max-h-[90vh] overflow-y-auto p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-3">
-                    <div><h2 id="dialog-title-{{ $slot->id }}" class="text-lg font-extrabold text-[#0F2347]">Créneau {{ $slot->code }}</h2><p class="mt-1 text-xs text-slate-500">{{ $slot->space->type->label() }} · {{ $slot->date->locale('fr')->isoFormat('DD/MM/YYYY') }} · {{ $slot->time_range }} · {{ $money($slot->price_excl_tax) }} HT</p></div>
+<div><h2 id="dialog-title-{{ $slot->id }}" class="text-lg font-extrabold text-[#0F2347]">Créneau {{ $slot->code }}</h2><p class="mt-1 text-xs text-slate-500">{{ $slot->space->type->label() }} · {{ $slot->date->locale('fr')->isoFormat('DD/MM/YYYY') }} · {{ $slot->time_range }} · {{ $money($slot->price_excl_tax, $slot->price_currency ?: 'EUR') }} HT</p></div>
                     <button type="button" data-close-dialog class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Fermer">✕</button>
                 </div>
                 <form method="POST" action="{{ route('commercial.slots.update', $slot) }}" class="mt-5 space-y-4" data-slot-form>

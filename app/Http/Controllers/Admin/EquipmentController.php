@@ -296,6 +296,8 @@ class EquipmentController extends Controller
                 'mimes:jpg,jpeg,png,webp',
                 'max:2048',
             ],
+
+            'price_eur' => ['nullable', 'numeric', 'gt:0', 'max:99999999.99', 'decimal:0,2'],
         ]);
     }
 }

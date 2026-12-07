@@ -48,7 +48,7 @@
                             <div class="min-w-0">
                                 <p class="font-bold text-slate-800">{{ $slot->space?->name }} <span class="text-slate-400">·</span> {{ $slot->code }}</p>
                                 <p class="mt-1 text-sm text-slate-600">{{ $slot->date->format('d/m/Y') }} <span class="text-slate-400">·</span> {{ substr($slot->start_time, 0, 5) }}–{{ substr($slot->end_time, 0, 5) }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ number_format((float) $slot->price_excl_tax, 2, ',', ' ') }} € HT <span class="text-slate-400">· montant de référence</span></p>
+                                <p class="mt-1 text-xs text-slate-500">{{ number_format((float) $slot->price_excl_tax, 2, ',', ' ') }} {{ $slot->price_currency ?: 'EUR' }} HT <span class="text-slate-400">· montant de référence</span></p>
                             </div>
                             <button type="submit" formaction="{{ route('exhibitor.quotes.request.slot', $slot) }}" class="inline-flex shrink-0 items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
                                 Demander un devis
@@ -72,7 +72,7 @@
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
                                     <p class="font-bold text-slate-800">Demande #{{ $equipmentRequest->id }}</p>
-                                    <p class="mt-1 text-sm text-slate-600">{{ $equipmentRequest->items->sum('quantity') }} article(s) <span class="text-slate-400">·</span> tarifs de référence en MAD</p>
+                                    <p class="mt-1 text-sm text-slate-600">{{ $equipmentRequest->items->sum('quantity') }} article(s) <span class="text-slate-400">·</span> tarifs de référence en {{ $equipmentRequest->currency ?: 'MAD' }}</p>
                                     <p class="mt-1 text-xs leading-5 text-amber-800">Les montants HT/TTC seront confirmés par le Département Finance dans le devis transmis.</p>
                                 </div>
                                 <button type="submit" formaction="{{ route('exhibitor.quotes.request.equipment', $equipmentRequest) }}" class="inline-flex shrink-0 items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
@@ -85,7 +85,7 @@
                                         <span>{{ $item->quantity }} × {{ $item->equipment_name }}</span>
                                         <span class="text-xs font-semibold text-slate-500">
                                             @if (is_numeric($item->unit_price) && (float) $item->unit_price > 0)
-                                                {{ number_format((float) $item->unit_price, 2, ',', ' ') }} MAD <span class="font-normal">(référence)</span>
+                                                {{ number_format((float) $item->unit_price, 2, ',', ' ') }} {{ $equipmentRequest->currency ?: 'MAD' }} <span class="font-normal">(référence)</span>
                                             @else
                                                 <span class="text-amber-800">Tarif à confirmer</span>
                                             @endif

@@ -13,8 +13,9 @@
         ->where('status', 'pending')
         ->count();
 
-    $formatPrice = fn ($amount) =>
-        number_format((float) $amount, 2, ',', ' ') . ' DH';
+    $tariffCurrency = $exhibitor->country_code === 'MA' ? 'MAD' : (filled($exhibitor->country_code) ? 'EUR' : null);
+    $formatPrice = fn ($amount, $currency = $tariffCurrency) =>
+        number_format((float) $amount, 2, ',', ' ') . ' ' . ($currency === 'MAD' ? 'DH' : '€');
 @endphp
 
 <div class="space-y-6">
@@ -314,6 +315,7 @@
                                     $maxQty,
                                     max(0, (int) old('items.' . $item->id, 0))
                                 );
+                                $tariff = $equipmentTariffs[$item->id] ?? null;
                             @endphp
 
                             
@@ -323,7 +325,7 @@
     data-name="{{ $item->name }}"
     data-category="{{ $item->category }}"
     data-description="{{ $item->description }}"
-    data-price="{{ $item->price }}"
+    data-price="{{ $tariff['amount'] ?? '' }}"
     data-max="{{ $maxQty }}"
     data-image="{{ $imageUrl ?? '' }}"
 >
@@ -393,7 +395,7 @@
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
 
                 <p class="text-lg font-extrabold text-[#2563EB]">
-                    {{ $formatPrice($item->price) }}
+                    {{ $tariff ? $formatPrice($tariff['amount'], $tariff['currency']) : 'Tarif à confirmer' }}
                 </p>
 
                 <span @class([
@@ -426,7 +428,7 @@
             <button
                 type="button"
                 data-add-item
-                @disabled($maxQty === 0)
+                @disabled($maxQty === 0 || ! $tariff)
                 class="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-300 bg-white px-4 py-3 text-sm font-bold text-[#2563EB] transition hover:border-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
                 + Ajouter
@@ -726,7 +728,7 @@
                                 </div>
 
                                 <span class="font-bold text-[#0F2347]">
-                                    {{ $formatPrice($line->subtotal) }}
+                                    {{ $formatPrice($line->subtotal, $order->currency ?: 'MAD') }}
                                 </span>
 
                             </div>
@@ -742,7 +744,7 @@
                         </span>
 
                         <strong class="text-lg text-blue-700">
-                            {{ $formatPrice($order->total_amount) }}
+                            {{ $formatPrice($order->total_amount, $order->currency ?: 'MAD') }}
                         </strong>
 
                     </div>
@@ -813,13 +815,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const submit = document.getElementById('submit-request');
     const clear = document.getElementById('clear-cart');
 
-    const formatter = new Intl.NumberFormat('fr-MA', {
+    const tariffCurrency = @json($tariffCurrency);
+    const formatter = new Intl.NumberFormat('fr-FR', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     });
 
     const money = cents =>
-        `${formatter.format(cents / 100)} DH`;
+        `${formatter.format(cents / 100)} ${tariffCurrency === 'MAD' ? 'DH' : '€'}`;
 
     const items = cards.map(card => {
         const input = card.querySelector('[data-equipment-quantity]');
@@ -829,7 +832,8 @@ document.addEventListener('DOMContentLoaded', () => {
             Math.min(100, Number(card.dataset.max) || 0)
         );
 
-        const quantity = Math.max(
+        const unpriced = card.dataset.price === '';
+        const quantity = unpriced ? 0 : Math.max(
             0,
             Math.min(max, Number.parseInt(input.value, 10) || 0)
         );
@@ -843,6 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
             description: card.dataset.description || '',
             image: card.dataset.image || '',
             priceCents: Math.round((Number(card.dataset.price) || 0) * 100),
+            unpriced,
             max,
             input,
             card,
@@ -1079,7 +1084,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 button.disabled = false;
             } else {
                 button.textContent = '+ Ajouter';
-                button.disabled = item.max <= 0;
+                button.disabled = item.max <= 0 || item.unpriced;
             }
         });
     }

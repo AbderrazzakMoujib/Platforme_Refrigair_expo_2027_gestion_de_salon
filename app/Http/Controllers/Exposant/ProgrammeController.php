@@ -10,6 +10,8 @@ use App\Enums\SpaceType;
 use App\Http\Controllers\Controller;
 use App\Models\ProgrammeDocument;
 use App\Models\Slot;
+use App\Models\Space;
+use App\Support\ExhibitorPricing;
 use App\Services\ProgrammeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -29,6 +31,11 @@ class ProgrammeController extends Controller
     public function index(Request $request): View
     {
         $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
+        $spaces = Space::query()->get()->keyBy(fn (Space $space) => $space->type->value);
+        $prices = [
+            'conference' => isset($spaces['conference']) ? ExhibitorPricing::conferenceForDisplay($exhibitor, $spaces['conference']) : null,
+            'lounge' => isset($spaces['lounge']) ? ExhibitorPricing::conferenceForDisplay($exhibitor, $spaces['lounge']) : null,
+        ];
 
         $documents = ProgrammeDocument::query()
             ->publie()
@@ -90,7 +97,7 @@ class ProgrammeController extends Controller
             'user' => $request->user(),
             'exhibitor' => $exhibitor,
             'documents' => $documents,
-            'prices' => \App\Models\Space::currentPrices(),
+            'prices' => $prices,
             'days' => $days,
             'conference' => $conference,
             'conferenceDays' => $conferenceDays,

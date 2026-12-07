@@ -11,7 +11,9 @@
             'id' => (int) $item->id,
             'name' => $item->name,
             'category' => $item->category,
-            'price' => (int) round((float) $item->price * 100),
+            'priceMad' => (float) $item->price > 0 ? (int) round((float) $item->price * 100) : null,
+            'priceEur' => (float) $item->price_eur > 0 ? (int) round((float) $item->price_eur * 100) : null,
+            'price' => 0,
             'stock' => min(100, max(0, (int) $item->quantity_available)),
             'image' => $item->image_path
                 ? \Illuminate\Support\Facades\Storage::disk('public')->url($item->image_path)
@@ -273,6 +275,7 @@
                         @php
                             $exhibitorData = $exhibitors->map(fn ($exhibitor) => [
                                 'id' => (int) $exhibitor->id,
+                                'country' => $exhibitor->country_code,
                                 'name' => $exhibitor->company_name,
                                 'contact' => $exhibitor->contact_name,
                                 'stand' => $exhibitor->stand_number,
@@ -567,17 +570,7 @@
 
                                     <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
 
-                                        <p class="text-lg font-extrabold text-[#0F2347]">
-
-                                            {{ number_format((float) $item->price, 2, ',', ' ') }}
-
-                                            <span class="text-xs font-semibold text-slate-500">
-
-                                                DH
-
-                                            </span>
-
-                                        </p>
+                                        <p data-price-label="{{ $item->id }}" class="text-sm font-bold text-[#0F2347]">Sélectionnez un exposant pour voir le tarif applicable</p>
 
                                     </div>
 
@@ -1296,10 +1289,11 @@
             |--------------------------------------------------------------------------
             */
 
-            const money = cents => new Intl.NumberFormat('fr-MA', {
+            const currentCurrency = () => currentExhibitor()?.country?.toUpperCase() === 'MA' ? 'MAD' : 'EUR';
+            const money = cents => new Intl.NumberFormat('fr-FR', {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
-            }).format(cents / 100) + ' DH';
+            }).format(cents / 100) + (currentCurrency() === 'MAD' ? ' DH' : ' €');
 
             function element(tag, className = '', text = '') {
 
@@ -1335,6 +1329,22 @@
                     Number(item.id) === Number(exhibitorSelect.value)
                 );
 
+            }
+
+            function updatePriceGrid() {
+                const exhibitor = currentExhibitor();
+                const currency = currentCurrency();
+                catalogue.forEach(product => {
+                    product.price = exhibitor ? (currency === 'MAD' ? product.priceMad : product.priceEur) : null;
+                    const configured = Number.isInteger(product.price) && product.price > 0;
+                    const label = document.querySelector(`[data-price-label="${product.id}"]`);
+                    if (label) label.textContent = configured
+                        ? `${new Intl.NumberFormat('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(product.price / 100)} ${currency === 'MAD' ? 'DH' : '€'}`
+                        : (exhibitor ? 'Tarif à confirmer' : 'Sélectionnez un exposant pour voir le tarif applicable');
+                    document.querySelectorAll(`[data-add-equipment="${product.id}"], [data-quantity-minus="${product.id}"], [data-quantity-plus="${product.id}"]`).forEach(button => {
+                        button.disabled = !configured || product.stock <= 0;
+                    });
+                });
             }
 
 
@@ -1381,6 +1391,7 @@
             function updateExhibitor() {
 
                 const exhibitor = currentExhibitor();
+                updatePriceGrid();
 
                 const card = document.getElementById('selected-exhibitor');
 

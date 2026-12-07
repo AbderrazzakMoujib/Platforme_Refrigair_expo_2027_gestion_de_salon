@@ -16,6 +16,7 @@ class Space extends Model
         'capacity',
         'price_excl_tax',
         'price_updated_by',
+        'price_mad',
         'price_updated_at',
     ];
 
@@ -26,6 +27,7 @@ class Space extends Model
             'capacity' => 'integer',
             'price_excl_tax' => 'decimal:2',
             'price_updated_at' => 'datetime',
+            'price_mad' => 'decimal:2',
         ];
     }
 
@@ -50,6 +52,16 @@ class Space extends Model
         return (float) ($this->type === SpaceType::Conference
             ? SlotCatalog::CONFERENCE_PRICE
             : SlotCatalog::LOUNGE_PRICE);
+    }
+
+    /** Retourne uniquement le tarif réellement configuré pour cette devise. */
+    public function priceForCurrency(string $currency): ?string
+    {
+        return match ($currency) {
+            'MAD' => $this->price_mad,
+            'EUR' => $this->price_excl_tax,
+            default => null,
+        };
     }
 
     /**

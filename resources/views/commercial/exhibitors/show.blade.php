@@ -31,6 +31,7 @@
 
         $information = [
             ['Nom de l’entreprise', $exhibitor->company_name, 'storefront'],
+            ['Pays / devise', $exhibitor->country_code ? ((\App\Support\ExhibitorPricing::countries()[$exhibitor->country_code] ?? $exhibitor->country_code).' · '.($exhibitor->country_code === 'MA' ? 'MAD' : 'EUR')) : 'Non renseigné', 'map-pin'],
             ['Responsable', $exhibitor->contact_name, 'users'],
             ['Email', $exhibitor->email, 'inbox'],
             ['Téléphone', $exhibitor->phone, 'users'],

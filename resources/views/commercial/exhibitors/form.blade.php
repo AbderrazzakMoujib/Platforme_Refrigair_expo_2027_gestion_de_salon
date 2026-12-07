@@ -325,6 +325,25 @@
 
                 </section>
 
+                {{-- COUNTRY / TARIFF GRID --}}
+                <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <label for="country_code" class="mb-2 block text-sm font-semibold text-slate-700">Pays de l’entreprise <span class="text-red-500">*</span></label>
+                    @if ($isEdit && $countryLocked)
+                        <input type="hidden" name="country_code" value="{{ $exhibitor->country_code }}">
+                        <input id="country_code" type="text" value="{{ $countries[$exhibitor->country_code] ?? $exhibitor->country_code }} ({{ $exhibitor->country_code === 'MA' ? 'MAD' : 'EUR' }})" readonly class="{{ $inputClass }}">
+                        <p class="mt-2 text-xs text-amber-700">Pays verrouillé après création d’une demande tarifée. Une correction doit être faite par l’Administrateur.</p>
+                    @else
+                        <select id="country_code" name="country_code" required class="{{ $inputClass }}">
+                            <option value="">Sélectionner un pays</option>
+                            @foreach ($countries as $code => $name)
+                                <option value="{{ $code }}" @selected(old('country_code', $exhibitor->country_code) === $code)>{{ $name }} ({{ $code }})</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-2 text-xs text-slate-500">Maroc : MAD. Autres pays : EUR. Aucun taux de change n’est appliqué.</p>
+                    @endif
+                    @error('country_code') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                </section>
+
                 {{-- STAND INFORMATION --}}
 
                 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

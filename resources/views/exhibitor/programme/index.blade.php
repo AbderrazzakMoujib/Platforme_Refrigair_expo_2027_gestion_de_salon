@@ -6,6 +6,9 @@
     use Illuminate\Support\Carbon;
 
     $fullDay = fn (string $day) => ucfirst(Carbon::parse($day)->locale('fr')->isoFormat('dddd D MMMM YYYY'));
+    $priceLabel = fn ($tariff) => $tariff
+        ? number_format((float) $tariff['amount'], 2, ',', ' ').' '.($tariff['currency'] === 'MAD' ? 'DH' : '€')
+        : 'Tarif à confirmer';
     $shortDay = fn (string $day) => ucfirst(Carbon::parse($day)->locale('fr')->isoFormat('dddd D MMMM'));
     $statusClass = fn (ProgrammeSessionStatut $statut) => match ($statut) {
         ProgrammeSessionStatut::Disponible => 'pg-free',
@@ -223,7 +226,7 @@
                 Les mercredi 3 et jeudi 4 février, les exposants présentent leurs produits et solutions en Salle de conférence.
                 Chaque créneau dure 1 heure : 45 minutes de présentation, 10 minutes de questions-réponses et 5 minutes de changement.
             </p>
-            <p class="pg-tarif"><span>Tarif :</span> {{ Space::formatPrice($prices['conference']) }} HT par créneau de 1 heure</p>
+            <p class="pg-tarif"><span>Tarif :</span> {{ $priceLabel($prices['conference']) }} HT par créneau de 1 heure</p>
 
             @forelse ($conferenceDays as $day => $rows)
                 <h4 class="pg-h3">{{ $fullDay($day) }}</h4>
@@ -266,7 +269,7 @@
                 ses produits et expliquer aux visiteurs ce qu’ils font et comment ils fonctionnent. Le Lounge fonctionne en continu,
                 y compris à l’heure du déjeuner.
             </p>
-            <p class="pg-tarif"><span>Tarif :</span> {{ Space::formatPrice($prices['lounge']) }} HT par créneau de 2 heures</p>
+            <p class="pg-tarif"><span>Tarif :</span> {{ $priceLabel($prices['lounge']) }} HT par créneau de 2 heures</p>
             <ul class="pg-list">
                 <li>Un emplacement pendant le créneau : table ou présentoir et écran publicitaire ultra-fin 55" simple face ;</li>
                 <li>Une fiche courte par produit (nom, fonction, avantage clé) affichée sur l’emplacement ;</li>

@@ -72,7 +72,7 @@ class SubmitSlotRequestForm extends FormRequest
                     }
 
                     $slot = Slot::query()
-                        ->with('space:id,type')
+                        ->with('space:id,type,price_excl_tax,price_mad')
                         ->find($this->integer($field));
 
                     if (! $slot || $slot->space?->type !== $type) {

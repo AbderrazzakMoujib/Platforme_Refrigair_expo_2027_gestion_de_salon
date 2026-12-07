@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Equipment;
 use App\Models\EquipmentRequest;
+use App\Support\ExhibitorPricing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,14 +24,20 @@ class ExhibitorStandOptionsController extends Controller
     {
         $exhibitor = $this->exhibitor($request);
 
+        $equipment = Equipment::query()
+            ->where('is_active', true)
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
+        $equipmentTariffs = $equipment->mapWithKeys(fn (Equipment $item) => [
+            $item->id => ExhibitorPricing::equipmentForDisplay($exhibitor, $item),
+        ]);
+
         return view('exhibitor.stand-options.index', [
             'user' => $request->user(),
             'exhibitor' => $exhibitor,
-            'equipment' => Equipment::query()
-                ->where('is_active', true)
-                ->orderBy('category')
-                ->orderBy('name')
-                ->get(),
+            'equipment' => $equipment,
+            'equipmentTariffs' => $equipmentTariffs,
             'requests' => EquipmentRequest::query()
                 ->where('exhibitor_id', $exhibitor->id)
                 ->with('items')
@@ -59,6 +66,8 @@ class ExhibitorStandOptionsController extends Controller
         }
 
         DB::transaction(function () use ($selected, $data, $exhibitor) {
+            $exhibitor = \App\Models\Exhibitor::query()->lockForUpdate()->findOrFail($exhibitor->id);
+            $currency = ExhibitorPricing::currency($exhibitor);
             $items = [];
             $totalCents = 0;
 
@@ -87,7 +96,8 @@ class ExhibitorStandOptionsController extends Controller
                     ]);
                 }
 
-                $priceCents = (int) round(((float) $equipment->price) * 100);
+                $tariff = ExhibitorPricing::equipment($exhibitor, $equipment);
+                $priceCents = (int) round(((float) $tariff['amount']) * 100);
                 $subtotalCents = $priceCents * (int) $quantity;
                 $totalCents += $subtotalCents;
 
@@ -103,6 +113,8 @@ class ExhibitorStandOptionsController extends Controller
             $order = EquipmentRequest::create([
                 'exhibitor_id' => $exhibitor->id,
                 'status' => 'pending',
+                'currency' => $currency,
+                'country_code' => strtoupper($exhibitor->country_code),
                 'total_amount' => number_format($totalCents / 100, 2, '.', ''),
                 'notes' => $data['notes'] ?? null,
             ]);

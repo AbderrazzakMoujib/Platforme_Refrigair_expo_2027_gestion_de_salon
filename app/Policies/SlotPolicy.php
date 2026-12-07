@@ -46,7 +46,7 @@ class SlotPolicy
     /** Modifier le tarif HT d'un espace (conférence / lounge). */
     public function updatePrice(User $user): bool
     {
-        return $user->role === UserRole::ResponsableConferences && $user->is_active;
+        return in_array($user->role, [UserRole::Admin, UserRole::ResponsableConferences], true) && $user->is_active;
     }
 
     /**

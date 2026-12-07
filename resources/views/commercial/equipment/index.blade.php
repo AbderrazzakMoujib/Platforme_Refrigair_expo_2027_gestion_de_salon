@@ -484,13 +484,8 @@
 
                                     {{-- PRICE --}}
                                     <td class="whitespace-nowrap px-4 py-5 align-middle">
-                                        <span class="font-extrabold text-[#0F2347]">
-                                            {{ number_format((float) $item->price, 2, ',', ' ') }}
-                                        </span>
-
-                                        <span class="ml-1 text-xs text-slate-500">
-                                            MAD
-                                        </span>
+                                        <span class="block text-xs font-semibold text-slate-600">Maroc : {{ (float) $item->price > 0 ? number_format((float) $item->price, 2, ',', ' ').' DH' : 'Tarif à confirmer' }}</span>
+                                        <span class="mt-1 block text-xs font-semibold text-slate-600">International : {{ (float) $item->price_eur > 0 ? number_format((float) $item->price_eur, 2, ',', ' ').' €' : 'Tarif à confirmer' }}</span>
                                     </td>
 
                                     {{-- STOCK --}}

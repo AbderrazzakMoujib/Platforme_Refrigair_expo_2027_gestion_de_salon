@@ -221,14 +221,14 @@
                                         <td class="whitespace-nowrap px-4 py-5 text-right text-slate-600">
 
                                             {{ number_format((float) $item->unit_price, 2, ',', ' ') }}
-                                            DH
+                                            {{ $equipmentRequest->currency ?: 'MAD' }}
 
                                         </td>
 
                                         <td class="whitespace-nowrap px-6 py-5 text-right font-extrabold text-[#0F2347]">
 
                                             {{ number_format((float) $item->subtotal, 2, ',', ' ') }}
-                                            DH
+                                            {{ $equipmentRequest->currency ?: 'MAD' }}
 
                                         </td>
 
@@ -268,7 +268,7 @@
 
                         <p class="text-2xl font-extrabold text-[#2563EB]">
                             {{ number_format((float) $equipmentRequest->total_amount, 2, ',', ' ') }}
-                            DH
+                            {{ $equipmentRequest->currency ?: 'MAD' }}
                         </p>
 
                     </div>

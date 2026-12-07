@@ -89,7 +89,7 @@ class AdminSlotsTest extends TestCase
 ->assertSee('Entreprise Test')
 ->assertSee('Froid durable')
 ->assertSee('CA réservé HT')
-->assertSee('2 500 €');
+            ->assertSee('2 500,00 €');
     }
 
     public function test_admin_can_filter_slots(): void

@@ -15,6 +15,8 @@ class EquipmentRequest extends Model
         'exhibitor_id',
         'status',
         'total_amount',
+        'currency',
+        'country_code',
         'notes',
         'rejection_reason',
         'reviewed_by',
