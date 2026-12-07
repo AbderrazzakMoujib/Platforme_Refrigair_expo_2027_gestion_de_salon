@@ -16,7 +16,7 @@ class SponsorshipNotificationService
         $sponsorshipRequest->loadMissing('commercial');
 
         $recipients = User::query()
-            ->where('role', UserRole::Admin->value)
+            ->whereIn('role', [UserRole::Admin->value, UserRole::ResponsableTechnique->value])
             ->where('is_active', true)
             ->get();
 

@@ -857,7 +857,7 @@ private function notifyDecision(
     $equipmentRequest->load('exhibitor.user');
 
     $recipients = \App\Models\User::query()
-        ->where('role', 'admin')
+        ->whereIn('role', ['admin', 'responsable_technique'])
         ->where('is_active', true)
         ->get();
 

@@ -2,6 +2,12 @@
 @props(['admin', 'adminInitials'])
 
 @php
+    $isTechnical = $admin->role === \App\Enums\UserRole::ResponsableTechnique;
+    $workspaceName = $isTechnical ? 'Responsable Technique' : 'Administrateur';
+    $dashboardRoute = $isTechnical ? 'responsable-technique.dashboard' : 'admin.index';
+    $profileRoute = $isTechnical ? 'responsable-technique.profile' : 'admin.parametres.index';
+    $notificationIndexRoute = $isTechnical ? 'responsable-technique.notifications.index' : 'admin.notifications.index';
+    $notificationOpenRoute = $isTechnical ? 'responsable-technique.notifications.open' : 'admin.notifications.open';
     /*
     |--------------------------------------------------------------------------
     | NAVIGATION ADMINISTRATEUR
@@ -13,8 +19,8 @@
     $dashboard = [
         'label' => 'Vue globale',
         'icon' => 'overview',
-        'route' => 'admin.index',
-        'active' => request()->routeIs('admin.index'),
+        'route' => $dashboardRoute,
+        'active' => request()->routeIs('admin.index', 'responsable-technique.dashboard'),
     ];
 
     $navigationGroups = [
@@ -149,6 +155,18 @@
         ],
     ];
 
+    if ($isTechnical) {
+        $navigationGroups[] = [
+            'title' => 'Suivi technique',
+            'items' => [
+                ['label' => 'Vue technique', 'icon' => 'overview', 'route' => 'responsable-technique.overview', 'active' => request()->routeIs('responsable-technique.overview')],
+                ['label' => 'Catalogue équipements', 'icon' => 'box', 'route' => 'responsable-technique.equipment', 'active' => request()->routeIs('responsable-technique.equipment')],
+                ['label' => 'Suivi commerciaux', 'icon' => 'users', 'route' => 'responsable-technique.commercials', 'active' => request()->routeIs('responsable-technique.commercial*')],
+                ['label' => 'Consultation conférences', 'icon' => 'calendar', 'route' => 'responsable-technique.conferences', 'active' => request()->routeIs('responsable-technique.conferences')],
+            ],
+        ];
+    }
+
     // Ouvrir automatiquement le groupe de la page active.
     foreach ($navigationGroups as &$group) {
         $group['active'] = collect($group['items'])
@@ -174,7 +192,7 @@
     >
 
     <title>
-        {{ $title ?? 'Administration | Refrigair Expo 2027' }}
+        {{ $title ?? ($isTechnical ? 'Responsable Technique | Refrigair Expo 2027' : 'Administration | Refrigair Expo 2027') }}
     </title>
 
     <link
@@ -204,7 +222,7 @@
         <div class="shrink-0 border-b border-white/10 px-5 py-5">
 
             <a
-                href="{{ route('admin.index') }}"
+                href="{{ route($dashboardRoute) }}"
                 class="flex min-h-16 items-center justify-center rounded-xl px-2"
                 aria-label="Refrigair Expo 2027"
             >
@@ -221,7 +239,7 @@
 
         <nav
             class="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5"
-            aria-label="Navigation administrateur"
+            aria-label="Navigation {{ $workspaceName }}"
         >
 
             {{-- TABLEAU DE BORD --}}
@@ -309,7 +327,7 @@
 
                 <div class="min-w-0">
                     <p class="text-xs font-semibold text-white">
-                        Administration
+                        {{ $workspaceName }}
                     </p>
 
                     <p class="mt-0.5 text-[11px] text-blue-200/70">
@@ -354,7 +372,7 @@
 
                         <nav
                             class="space-y-5"
-                            aria-label="Navigation mobile administrateur"
+                            aria-label="Navigation mobile {{ $workspaceName }}"
                         >
 
                             {{-- MOBILE DASHBOARD --}}
@@ -437,7 +455,7 @@
                 {{-- HEADER TITLE --}}
 
                 <p class="hidden text-sm font-medium text-slate-500 sm:block">
-                    Administration Refrigair Expo 2027
+                    Espace {{ $workspaceName }} · Refrigair Expo 2027
                 </p>
 
                 {{-- HEADER RIGHT --}}
@@ -448,8 +466,8 @@
 
                     <x-notifications.live
                         :user="$admin"
-                        index-route="admin.notifications.index"
-                        open-route="admin.notifications.open"
+                        :index-route="$notificationIndexRoute"
+                        :open-route="$notificationOpenRoute"
                     />
 
                     {{-- ADMIN NAME --}}
@@ -461,7 +479,7 @@
                         </p>
 
                         <p class="text-xs text-slate-500">
-                            Administrateur
+                            {{ $workspaceName }}
                         </p>
 
                     </div>
@@ -469,7 +487,7 @@
                     {{-- PROFILE PHOTO --}}
 
                     <a
-                        href="{{ route('admin.parametres.index') }}"
+                        href="{{ route($profileRoute) }}"
                         class="block size-11 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-sm ring-1 ring-slate-200 transition hover:ring-blue-400"
                         title="Mon profil"
                         aria-label="Accéder à mon profil"

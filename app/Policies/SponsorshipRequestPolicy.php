@@ -20,7 +20,7 @@ class SponsorshipRequestPolicy
     public function viewAny(User $user): bool
     {
         return $user->is_active
-            && in_array($user->role, [UserRole::Admin, UserRole::Commercial], true);
+            && ($user->hasAdministratorPermissions() || $user->role === UserRole::Commercial);
     }
 
     public function view(User $user, SponsorshipRequest $sponsorshipRequest): bool
@@ -29,8 +29,11 @@ class SponsorshipRequestPolicy
             return false;
         }
 
+        if ($user->hasAdministratorPermissions()) {
+            return true;
+        }
+
         return match ($user->role) {
-            UserRole::Admin => true,
             UserRole::Commercial => $sponsorshipRequest->exhibitor()
                 ->where('commercial_id', $user->id)
                 ->exists(),

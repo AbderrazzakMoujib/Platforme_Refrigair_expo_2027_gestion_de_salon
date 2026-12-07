@@ -11,14 +11,14 @@ class QuotePolicy
 {
     public function view(User $user, Quote $quote): bool
     {
-        return $user->is_active && ($user->role === UserRole::Admin
+        return $user->is_active && ($user->hasAdministratorPermissions()
             || $user->role === UserRole::Finance
             || ($user->role === UserRole::Exposant && $quote->order?->exhibitor?->user_id === $user->id));
     }
 
     public function manage(User $user, Quote $quote): bool
     {
-        return $user->is_active && in_array($user->role, [UserRole::Admin, UserRole::Finance], true);
+        return $user->is_active && ($user->hasAdministratorPermissions() || $user->role === UserRole::Finance);
     }
 
     public function download(User $user, Quote $quote): bool

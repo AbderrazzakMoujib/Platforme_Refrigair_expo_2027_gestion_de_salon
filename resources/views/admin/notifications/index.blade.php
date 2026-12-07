@@ -2,6 +2,12 @@
 <x-admin.layout :admin="$admin" :admin-initials="$adminInitials">
 
 @php
+    $notificationRoutePrefix = $admin->role === \App\Enums\UserRole::ResponsableTechnique
+        ? 'responsable-technique.notifications'
+        : 'admin.notifications';
+    $dashboardRoute = $admin->role === \App\Enums\UserRole::ResponsableTechnique
+        ? 'responsable-technique.dashboard'
+        : 'admin.index';
     $selectedData = $selectedNotification?->data ?? [];
 
     $selectedType = $selectedData['type'] ?? '';
@@ -19,7 +25,7 @@
 
     <!-- BREADCRUMB -->
     <nav class="flex items-center gap-2 text-sm text-slate-500">
-        <a href="{{ route('admin.index') }}"
+        <a href="{{ route($dashboardRoute) }}"
            class="hover:text-blue-600">
             Administration
         </a>
@@ -55,7 +61,7 @@
         @if ($unreadCount > 0)
 
             <form method="POST"
-                  action="{{ route('admin.notifications.read-all') }}">
+                  action="{{ route($notificationRoutePrefix . '.read-all') }}">
                 @csrf
 
                 <button type="submit"
@@ -194,7 +200,7 @@
             ] as $key => $tab)
 
                 <a href="{{ route(
-                        'admin.notifications.index',
+                        $notificationRoutePrefix . '.index',
                         array_merge(
                             request()->except(['filter', 'selected', 'page']),
                             ['filter' => $key]
@@ -222,7 +228,7 @@
 
         <!-- FILTERS -->
         <form method="GET"
-              action="{{ route('admin.notifications.index') }}"
+              action="{{ route($notificationRoutePrefix . '.index') }}"
               class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
 
             <input type="hidden"
@@ -320,7 +326,7 @@
                 Filtrer
             </button>
 
-            <a href="{{ route('admin.notifications.index') }}"
+            <a href="{{ route($notificationRoutePrefix . '.index') }}"
                class="rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50">
                 Réinitialiser
             </a>
@@ -369,7 +375,7 @@
 
                             <!-- SELECT NOTIFICATION -->
                             <a href="{{ route(
-                                    'admin.notifications.index',
+                                    $notificationRoutePrefix . '.index',
                                     array_merge(
                                         request()->except(['selected']),
                                         ['selected' => $notification->id]
@@ -487,7 +493,7 @@
                     </h2>
 
                     <a href="{{ route(
-                            'admin.notifications.index',
+                            $notificationRoutePrefix . '.index',
                             request()->except('selected')
                         ) }}"
                        class="text-slate-400 hover:text-slate-700"
@@ -594,7 +600,7 @@
                         <div class="flex flex-col gap-3 sm:flex-row xl:flex-col 2xl:flex-row">
 
                             <form method="POST"
-                                  action="{{ route('admin.notifications.open', $selectedNotification->id) }}"
+                                  action="{{ route($notificationRoutePrefix . '.open', $selectedNotification->id) }}"
                                   class="flex-1">
                                 @csrf
 
@@ -608,7 +614,7 @@
                             @if ($selectedIsUnread)
 
                                 <form method="POST"
-                                      action="{{ route('admin.notifications.read', $selectedNotification->id) }}"
+                                      action="{{ route($notificationRoutePrefix . '.read', $selectedNotification->id) }}"
                                       class="flex-1">
 
                                     @csrf

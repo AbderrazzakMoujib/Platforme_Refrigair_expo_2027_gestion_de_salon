@@ -78,6 +78,12 @@ class User extends Authenticatable
             ->implode('') ?: 'U';
     }
 
+    public function hasAdministratorPermissions(): bool
+    {
+        return $this->is_active
+            && in_array($this->role, [UserRole::Admin, UserRole::ResponsableTechnique], true);
+    }
+
     protected function casts(): array
     {
         return [

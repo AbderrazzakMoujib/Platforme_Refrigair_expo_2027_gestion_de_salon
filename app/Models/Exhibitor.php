@@ -42,7 +42,7 @@ class Exhibitor extends Model
     {
         static::created(function (Exhibitor $exhibitor): void {
             $admins = User::query()
-                ->where('role', 'admin')
+                ->whereIn('role', ['admin', 'responsable_technique'])
                 ->where('is_active', true)
                 ->get();
 

@@ -158,6 +158,9 @@ public function open(
     string $notification
 ): RedirectResponse {
     $admin = $request->user();
+    $notificationIndexRoute = $admin->role === \App\Enums\UserRole::ResponsableTechnique
+        ? 'responsable-technique.notifications.index'
+        : 'admin.notifications.index';
 
     // Seules les notifications de cet admin sont accessibles.
     $item = $admin->notifications()
@@ -167,7 +170,7 @@ public function open(
 
     $data = $item->data ?? [];
 
-    $fallback = route('admin.notifications.index');
+    $fallback = route($notificationIndexRoute);
 
     if (($data['type'] ?? null) === 'sponsorship_request') {
         $sponsorshipRequestId = $data['sponsorship_request_id'] ?? null;

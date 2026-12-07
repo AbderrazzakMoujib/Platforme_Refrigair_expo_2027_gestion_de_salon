@@ -12,12 +12,12 @@ class OrderPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->is_active && in_array($user->role, [UserRole::Admin, UserRole::Exposant], true);
+        return $user->is_active && ($user->hasAdministratorPermissions() || $user->role === UserRole::Exposant);
     }
 
     public function view(User $user, Order $order): bool
     {
-        return $user->is_active && ($user->role === UserRole::Admin
+        return $user->is_active && ($user->hasAdministratorPermissions()
             || ($user->role === UserRole::Exposant && $order->exhibitor?->user_id === $user->id));
     }
 
@@ -40,7 +40,7 @@ class OrderPolicy
 
     public function manage(User $user, Order $order): bool
     {
-        return $user->is_active && $user->role === UserRole::Admin;
+        return $user->hasAdministratorPermissions();
     }
 
     public function requestQuote(User $user): bool

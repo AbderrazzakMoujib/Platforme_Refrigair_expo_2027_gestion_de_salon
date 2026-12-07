@@ -18,6 +18,8 @@ class LiveNotificationController extends Controller
         $prefix = match ($user->role) {
             UserRole::Admin => 'admin.notifications',
 
+            UserRole::ResponsableTechnique => 'responsable-technique.notifications',
+
             UserRole::Commercial => 'commercial.notifications',
 
             UserRole::Exposant => 'exhibitor.notifications',

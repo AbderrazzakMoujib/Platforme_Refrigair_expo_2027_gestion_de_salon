@@ -213,10 +213,19 @@
 
         form.method = 'POST';
 
-        form.action = openTemplate.replace(
+        const fallbackOpenUrl = openTemplate.replace(
             '__NOTIFICATION_ID__',
             encodeURIComponent(item.id)
         );
+
+        try {
+            const notificationOpenUrl = new URL(item.open_url || fallbackOpenUrl, window.location.href);
+            form.action = notificationOpenUrl.origin === window.location.origin
+                ? notificationOpenUrl.href
+                : fallbackOpenUrl;
+        } catch {
+            form.action = fallbackOpenUrl;
+        }
 
         const token = document.createElement('input');
 

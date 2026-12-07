@@ -70,8 +70,8 @@ Route::middleware(['throttle:10,1'])->group(function (): void {
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
-Route::middleware(['auth', 'role:admin'])->get('/admin', AdminDashboardController::class)->name('admin.index');
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['auth', 'role:admin,responsable_technique'])->get('/admin', AdminDashboardController::class)->name('admin.index');
+Route::middleware(['auth', 'role:admin,responsable_technique'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/demandes-sponsoring', [AdminSponsorshipRequestController::class, 'index'])->name('sponsorship.index');
     Route::get('/demandes-sponsoring/{sponsorshipRequest}', [AdminSponsorshipRequestController::class, 'show'])->whereNumber('sponsorshipRequest')->name('sponsorship.show');
     Route::get('/finance-comptes', [FinanceManagerController::class, 'index'])->name('finance.index');
@@ -347,7 +347,7 @@ Route::put('/profil/mot-de-passe', [
 // Vérification réservée à l'Admin et au Commercial propriétaire de l'exposant.
 // Le token seul ne permet jamais d'accéder aux données personnelles.
 Route::get('/admin/badges/verify/{token}', [BadgeController::class, 'verify'])
-    ->middleware(['auth', 'role:admin,commercial'])
+    ->middleware(['auth', 'role:admin,responsable_technique,commercial'])
     ->whereUuid('token')
     ->name('admin.badges.verify');
 
@@ -607,11 +607,16 @@ Route::middleware(['auth', 'role:responsable_technique'])
     ->prefix('responsable-technique')
     ->name('responsable-technique.')
     ->group(function (): void {
-        Route::get('/', [\App\Http\Controllers\TechnicalDashboardController::class, 'dashboard'])->name('dashboard');
+        Route::get('/', AdminDashboardController::class)->name('dashboard');
+        Route::get('/suivi', [\App\Http\Controllers\TechnicalDashboardController::class, 'dashboard'])->name('overview');
         Route::get('/equipements', [\App\Http\Controllers\TechnicalDashboardController::class, 'equipment'])->name('equipment');
         Route::get('/commerciaux', [\App\Http\Controllers\TechnicalDashboardController::class, 'commercials'])->name('commercials');
         Route::get('/commerciaux/{commercial}', [\App\Http\Controllers\TechnicalDashboardController::class, 'commercial'])->whereNumber('commercial')->name('commercial');
         Route::get('/conferences', [\App\Http\Controllers\TechnicalDashboardController::class, 'conferences'])->name('conferences');
+        Route::get('/notifications', [\App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('notifications.index');
+        Route::post('/notifications/read-all', [\App\Http\Controllers\Admin\NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::post('/notifications/{notification}/open', [\App\Http\Controllers\Admin\NotificationController::class, 'open'])->name('notifications.open');
+        Route::patch('/notifications/{notification}/read', [\App\Http\Controllers\Admin\NotificationController::class, 'markRead'])->name('notifications.read');
         Route::get('/profil', [\App\Http\Controllers\TechnicalProfileController::class, 'edit'])->name('profile');
         Route::put('/profil', [\App\Http\Controllers\TechnicalProfileController::class, 'update'])->name('profile.update');
         Route::put('/profil/mot-de-passe', [\App\Http\Controllers\TechnicalProfileController::class, 'updatePassword'])->middleware('throttle:5,1')->name('profile.password');

@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Equipment;
 use App\Models\EquipmentRequest;
 use App\Models\User;
+use App\Enums\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class EquipmentRequestsInventoryTest extends TestCase
@@ -76,6 +78,56 @@ class EquipmentRequestsInventoryTest extends TestCase
             'unit_price' => '40.00',
             'subtotal' => '80.00',
         ]);
+    }
+
+    public function test_admin_and_technical_detail_show_each_selected_equipment_image_name_and_quantity(): void
+    {
+        [$commercial, $exhibitor] = $this->commercialWithExhibitor();
+        Storage::fake('public');
+        Storage::disk('public')->put('equipment/catalogue/chair.png', 'chair image');
+        Storage::disk('public')->put('equipment/catalogue/table.webp', 'table image');
+
+        $chair = $this->equipment('Chaise historique', 8, '40.00');
+        $chair->update(['image_path' => 'equipment/catalogue/chair.png']);
+        $table = $this->equipment('Table historique', 4, '100.00');
+        $table->update(['image_path' => 'equipment/catalogue/table.webp']);
+        $equipmentWithoutImage = $this->equipment('Lampe sans visuel', 6, '15.00');
+
+        $this->submit($commercial, $exhibitor->id, [
+            $chair->id => 2,
+            $table->id => 1,
+            $equipmentWithoutImage->id => 3,
+        ])->assertRedirect();
+
+        $request = EquipmentRequest::query()->with('items')->firstOrFail();
+        $chairUrl = Storage::disk('public')->url($chair->image_path);
+        $tableUrl = Storage::disk('public')->url($table->image_path);
+
+        foreach ([
+            User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]),
+            User::factory()->create(['role' => UserRole::ResponsableTechnique, 'is_active' => true]),
+        ] as $viewer) {
+            $response = $this->actingAs($viewer)
+                ->get(route('admin.demandes.show', $request))
+                ->assertOk()
+                ->assertSee($chairUrl, false)
+                ->assertSee($tableUrl, false)
+                ->assertSee('Chaise historique')
+                ->assertSee('Table historique')
+                ->assertSee('Lampe sans visuel')
+                ->assertSee('data-equipment-image-placeholder', false)
+                ->assertSee('aria-label="Aucune image enregistrée pour cet équipement"', false);
+
+            $this->assertSame(1, substr_count($response->getContent(), 'data-equipment-image-placeholder'));
+            $this->assertSame(1, substr_count($response->getContent(), 'src="'.$chairUrl.'"'));
+            $this->assertSame(1, substr_count($response->getContent(), 'src="'.$tableUrl.'"'));
+            $this->assertSame(2, $request->items->firstWhere('equipment_id', $chair->id)->quantity);
+            $this->assertSame(1, $request->items->firstWhere('equipment_id', $table->id)->quantity);
+            $this->assertSame(3, $request->items->firstWhere('equipment_id', $equipmentWithoutImage->id)->quantity);
+        }
+
+        Storage::disk('public')->assertExists($chair->image_path);
+        Storage::disk('public')->assertExists($table->image_path);
     }
 
     public function test_request_rejects_quantity_above_stock_and_inactive_catalog_items(): void

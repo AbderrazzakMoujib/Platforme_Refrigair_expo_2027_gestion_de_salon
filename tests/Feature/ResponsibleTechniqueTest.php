@@ -9,10 +9,20 @@ use App\Enums\UserRole;
 use App\Mail\CommercialInvitationMail;
 use App\Models\Equipment;
 use App\Models\Exhibitor;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Quote;
+use App\Models\SponsorshipRequest;
+use App\Models\Slot as ConferenceSlot;
 use App\Models\Slot;
 use App\Models\SlotRequest;
 use App\Models\Space;
 use App\Models\User;
+use App\Policies\OrderPolicy;
+use App\Policies\PaymentPolicy;
+use App\Policies\QuotePolicy;
+use App\Policies\SlotPolicy;
+use App\Policies\SponsorshipRequestPolicy;
 use App\Services\AccountInvitationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -49,21 +59,54 @@ class ResponsibleTechniqueTest extends TestCase
         $this->assertDatabaseHas('commercial_invitations', ['user_id' => $technician->id, 'role' => UserRole::ResponsableTechnique->value]);
     }
 
-    public function test_technical_manager_can_view_all_read_only_sections_and_cannot_access_other_spaces_or_mutations(): void
+    public function test_technical_manager_uses_admin_management_routes_with_a_distinct_identity(): void
     {
         $technician = User::factory()->create(['role' => UserRole::ResponsableTechnique]);
 
         $this->actingAs($technician);
-        $this->get(route('responsable-technique.dashboard'))->assertOk();
+        $this->get(route('responsable-technique.dashboard'))
+            ->assertOk()
+            ->assertViewIs('admin.dashboard')
+            ->assertSee('Espace Responsable Technique')
+            ->assertSee('Responsable Technique')
+            ->assertSee(route('responsable-technique.profile'));
+        $this->get(route('admin.index'))->assertOk();
+        $this->get(route('admin.commerciaux.index'))->assertOk();
+        $this->get(route('admin.exposants.index'))->assertOk();
+        $this->get(route('admin.equipements.index'))->assertOk();
+        $this->get(route('admin.equipements.create'))->assertOk();
+        $this->get(route('admin.slots.index'))->assertOk();
+        $this->get(route('admin.quotes.index'))->assertOk();
+        $this->get(route('admin.sponsorship.index'))->assertOk();
+        $this->get(route('admin.notifications.index'))->assertOk();
+        $this->get(route('notifications.live'))
+            ->assertOk()
+            ->assertJsonPath('index_url', route('responsable-technique.notifications.index'));
         $this->get(route('responsable-technique.equipment'))->assertOk();
         $this->get(route('responsable-technique.commercials'))->assertOk();
         $this->get(route('responsable-technique.conferences'))->assertOk();
-        $this->get(route('admin.index'))->assertForbidden();
         $this->get(route('commercial.index'))->assertForbidden();
         $this->get(route('responsable-conferences.dashboard'))->assertForbidden();
         $this->get(route('exposant.index'))->assertForbidden();
-        $this->get(route('admin.equipements.create'))->assertForbidden();
         $this->post(route('responsable-conferences.reservations.store'), [])->assertForbidden();
+    }
+
+    public function test_admin_and_technical_roles_share_management_policy_permissions(): void
+    {
+        foreach ([UserRole::Admin, UserRole::ResponsableTechnique] as $role) {
+            $user = User::factory()->create(['role' => $role, 'is_active' => true]);
+            $slot = new ConferenceSlot;
+            $slot->support_path = 'private/test.pdf';
+
+            $this->assertTrue((new OrderPolicy)->viewAny($user));
+            $this->assertTrue((new OrderPolicy)->manage($user, new Order));
+            $this->assertTrue((new QuotePolicy)->manage($user, new Quote));
+            $this->assertTrue((new PaymentPolicy)->view($user, new Payment));
+            $this->assertTrue((new SponsorshipRequestPolicy)->viewAny($user));
+            $this->assertTrue((new SponsorshipRequestPolicy)->view($user, new SponsorshipRequest));
+            $this->assertTrue((new SlotPolicy)->updatePrice($user));
+            $this->assertTrue((new SlotPolicy)->downloadSupport($user, $slot));
+        }
     }
 
     public function test_technical_dashboard_and_read_only_pages_use_current_database_records(): void
@@ -102,7 +145,7 @@ class ResponsibleTechniqueTest extends TestCase
         ]);
 
         $this->actingAs($technical)
-            ->get(route('responsable-technique.dashboard'))
+            ->get(route('responsable-technique.overview'))
             ->assertOk()
             ->assertSee('2')
             ->assertSee('7')
@@ -173,7 +216,7 @@ class ResponsibleTechniqueTest extends TestCase
             'title' => 'Réservation directe',
         ]);
 
-        $this->actingAs($technical)->get(route('responsable-technique.dashboard'))
+        $this->actingAs($technical)->get(route('responsable-technique.overview'))
             ->assertOk()
             ->assertViewHas('stats', fn (array $stats): bool => $stats['equipment_total'] === 7
                 && $stats['equipment_active'] === 6

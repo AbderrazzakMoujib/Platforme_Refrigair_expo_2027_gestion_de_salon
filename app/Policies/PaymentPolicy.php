@@ -10,7 +10,7 @@ class PaymentPolicy
 {
     public function view(User $user, Payment $payment): bool
     {
-        return $user->is_active && ($user->role === UserRole::Admin
+        return $user->is_active && ($user->hasAdministratorPermissions()
             || ($user->role === UserRole::Exposant && $payment->order?->exhibitor?->user_id === $user->id));
     }
 }

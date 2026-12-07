@@ -9,8 +9,6 @@
         ['label' => 'Mon profil', 'route' => 'responsable-technique.profile', 'match' => 'responsable-technique.profile*', 'icon' => 'user'],
     ];
     $currentPage = collect($links)->first(fn (array $link) => request()->routeIs($link['match'])) ?? $links[0];
-    $recentNotifications = $user->notifications()->latest()->limit(5)->get();
-    $unreadNotificationCount = $user->unreadNotifications()->count();
 @endphp
 
 <!DOCTYPE html>
@@ -81,24 +79,11 @@
                     </div>
                 </div>
 
-                <details class="relative shrink-0">
-                    <summary class="relative grid size-10 cursor-pointer list-none place-items-center rounded-xl text-slate-600 transition hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label="Notifications ({{ $unreadNotificationCount }} non lues)">
-                        <x-admin.icon name="bell" class="size-5" />
-                        @if ($unreadNotificationCount > 0)<span class="absolute -right-0.5 -top-0.5 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-white">{{ $unreadNotificationCount > 99 ? '99+' : $unreadNotificationCount }}</span>@endif
-                    </summary>
-                    <div class="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-                        <div class="border-b border-slate-100 px-4 py-3"><h2 class="text-sm font-extrabold text-[#0F2347]">Notifications</h2><p class="mt-0.5 text-xs text-slate-500">{{ $unreadNotificationCount }} non lue(s)</p></div>
-                        <div class="max-h-80 overflow-y-auto">
-                            @if ($recentNotifications->isEmpty())
-                                <p class="px-4 py-8 text-center text-sm text-slate-500">Aucune notification pour le moment.</p>
-                            @else
-                                @foreach ($recentNotifications as $notification)
-                                    <article class="border-b border-slate-100 px-4 py-3 last:border-0 {{ is_null($notification->read_at) ? 'bg-blue-50/50' : '' }}"><p class="text-sm font-bold text-[#0F2347]">{{ data_get($notification->data, 'title', 'Notification') }}</p><p class="mt-1 line-clamp-2 text-xs leading-5 text-slate-600">{{ data_get($notification->data, 'message', '') }}</p><p class="mt-1.5 text-[10px] text-slate-400">{{ optional($notification->created_at)->diffForHumans() }}</p></article>
-                                @endforeach
-                            @endif
-                        </div>
-                    </div>
-                </details>
+                <x-notifications.live
+                    :user="$user"
+                    index-route="responsable-technique.notifications.index"
+                    open-route="responsable-technique.notifications.open"
+                />
                 <details class="relative shrink-0">
                     <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl p-1.5 pr-2 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-3 sm:pr-3">
                         <x-profile-avatar :user="$user" class="size-9 shrink-0 text-xs" />

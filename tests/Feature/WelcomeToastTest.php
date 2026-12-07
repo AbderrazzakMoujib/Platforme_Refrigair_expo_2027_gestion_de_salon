@@ -60,7 +60,7 @@ class WelcomeToastTest extends TestCase
             'responsable-technique.dashboard',
             "Bienvenue, \u{00C9}lodie !",
             "Connexion r\u{00E9}ussie. Votre espace de suivi technique est pr\u{00EA}t.",
-        );
+        )->assertViewIs('admin.dashboard')->assertSee('Espace Responsable Technique');
     }
 
     public function test_failed_login_does_not_flash_a_welcome_toast(): void

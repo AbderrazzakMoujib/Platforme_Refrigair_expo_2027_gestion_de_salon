@@ -302,7 +302,7 @@ class OrderService
 
     private function assertFinanceOrAdmin(User $actor): void
     {
-        abort_unless($actor->is_active && in_array($actor->role?->value, ['admin', 'finance'], true), 403);
+        abort_unless($actor->is_active && ($actor->hasAdministratorPermissions() || $actor->role?->value === 'finance'), 403);
     }
 
     public function acceptDocument(Quote $quote, User $exhibitor): Quote

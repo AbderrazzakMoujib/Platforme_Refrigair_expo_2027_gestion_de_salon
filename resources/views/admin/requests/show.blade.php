@@ -203,11 +203,29 @@
                                     <tr class="transition hover:bg-slate-50/60">
 
                                         <td class="px-6 py-5">
+                                            <div class="flex min-w-0 items-center gap-4">
+                                                @if ($item->equipment && filled($item->equipment->image_path))
+                                                    <img
+                                                        src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($item->equipment->image_path) }}"
+                                                        alt="{{ $item->equipment_name }}"
+                                                        class="size-16 shrink-0 rounded-xl border border-slate-200 bg-white p-1 object-contain"
+                                                        loading="lazy"
+                                                    >
+                                                @elseif ($item->equipment && blank($item->equipment->image_path))
+                                                    <span
+                                                        data-equipment-image-placeholder
+                                                        class="grid size-16 shrink-0 place-items-center rounded-xl border border-slate-200 bg-[#F5F7FB] text-slate-400"
+                                                        role="img"
+                                                        aria-label="Aucune image enregistrée pour cet équipement"
+                                                    >
+                                                        <x-admin.icon name="box" class="size-7" />
+                                                    </span>
+                                                @endif
 
-                                            <p class="font-bold text-[#0F2347]">
-                                                {{ $item->equipment_name }}
-                                            </p>
-
+                                                <p class="min-w-0 font-bold text-[#0F2347]">
+                                                    {{ $item->equipment_name }}
+                                                </p>
+                                            </div>
                                         </td>
 
                                         <td class="px-4 py-5 text-center">
