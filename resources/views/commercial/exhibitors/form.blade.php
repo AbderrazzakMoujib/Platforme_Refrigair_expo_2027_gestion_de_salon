@@ -5,6 +5,7 @@
 
     @php
         $isEdit = (bool) $formMethod;
+        $sponsorChecked = (bool) old('is_sponsor', $exhibitor->is_sponsor);
 
         $cancelUrl = $isEdit
             ? route('commercial.exhibitors.show', $exhibitor)
@@ -343,6 +344,32 @@
                     @endif
                     @error('country_code') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
                 </section>
+
+                @if ($isEdit)
+                    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="sponsorship-status-title">
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#2563EB]">
+                                <x-admin.icon name="badge" class="size-5" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <h2 id="sponsorship-status-title" class="font-bold text-[#0F2347]">Statut Sponsoring</h2>
+                                <label for="is_sponsor" class="mt-4 flex cursor-pointer items-start gap-3 text-sm font-semibold text-slate-700">
+                                    <input type="hidden" name="is_sponsor" value="0">
+                                    <input id="is_sponsor" type="checkbox" name="is_sponsor" value="1" @checked($sponsorChecked) class="mt-0.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                    <span>Cet exposant est déjà sponsor du salon</span>
+                                </label>
+                                <p id="sponsorship-status-hint" aria-live="polite" class="mt-2 text-xs leading-relaxed text-slate-500">
+                                    {{ $sponsorChecked
+                                        ? 'La bannière et le formulaire Sponsoring seront masqués pour cet exposant.'
+                                        : 'L’exposant peut voir la bannière et envoyer une demande.' }}
+                                </p>
+                                @error('is_sponsor')
+                                    <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+                    </section>
+                @endif
 
                 {{-- STAND INFORMATION --}}
 
@@ -792,6 +819,19 @@
         (() => {
 
             const form = document.getElementById('exhibitor-form');
+
+            const sponsorToggle = document.getElementById('is_sponsor');
+            const sponsorHint = document.getElementById('sponsorship-status-hint');
+
+            if (sponsorToggle && sponsorHint) {
+                const updateSponsorHint = () => {
+                    sponsorHint.textContent = sponsorToggle.checked
+                        ? 'La bannière et le formulaire Sponsoring seront masqués pour cet exposant.'
+                        : 'L’exposant peut voir la bannière et envoyer une demande.';
+                };
+
+                sponsorToggle.addEventListener('change', updateSponsorHint);
+            }
 
             const logoInput = document.getElementById('logo');
             const preview = document.getElementById('logo-preview');

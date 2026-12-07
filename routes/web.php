@@ -42,6 +42,9 @@ use App\Http\Controllers\Finance\NotificationController as FinanceNotificationCo
 use App\Http\Controllers\Finance\ProfileController as FinanceProfileController;
 use App\Http\Controllers\Finance\MessageController as FinanceMessageController;
 use App\Http\Controllers\ExhibitorOrderController;
+use App\Http\Controllers\ExhibitorSponsorshipController;
+use App\Http\Controllers\CommercialSponsorshipController;
+use App\Http\Controllers\Admin\SponsorshipRequestController as AdminSponsorshipRequestController;
 
 
 Route::get('/', function () {
@@ -69,6 +72,8 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->midd
 
 Route::middleware(['auth', 'role:admin'])->get('/admin', AdminDashboardController::class)->name('admin.index');
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/demandes-sponsoring', [AdminSponsorshipRequestController::class, 'index'])->name('sponsorship.index');
+    Route::get('/demandes-sponsoring/{sponsorshipRequest}', [AdminSponsorshipRequestController::class, 'show'])->whereNumber('sponsorshipRequest')->name('sponsorship.show');
     Route::get('/finance-comptes', [FinanceManagerController::class, 'index'])->name('finance.index');
     Route::get('/finance-comptes/create', [FinanceManagerController::class, 'create'])->name('finance.create');
     Route::post('/finance-comptes', [FinanceManagerController::class, 'store'])->name('finance.store');
@@ -348,6 +353,10 @@ Route::get('/admin/badges/verify/{token}', [BadgeController::class, 'verify'])
 
 
 Route::middleware(['auth', 'role:commercial'])->group(function (): void {
+    Route::get('/commercial/demandes-sponsoring', [CommercialSponsorshipController::class, 'index'])->name('commercial.sponsorship.index');
+    Route::get('/commercial/demandes-sponsoring/{sponsorshipRequest}', [CommercialSponsorshipController::class, 'show'])->whereNumber('sponsorshipRequest')->name('commercial.sponsorship.show');
+    Route::patch('/commercial/demandes-sponsoring/{sponsorshipRequest}/statut', [CommercialSponsorshipController::class, 'updateStatus'])->whereNumber('sponsorshipRequest')->name('commercial.sponsorship.status');
+    Route::post('/commercial/demandes-sponsoring/{sponsorshipRequest}/notes', [CommercialSponsorshipController::class, 'addNote'])->whereNumber('sponsorshipRequest')->name('commercial.sponsorship.notes');
     Route::get('/commercial/publications-exposants', [CommercialSocialPublicationController::class, 'index'])->name('commercial.social-publications.index');
     Route::get('/commercial/publications-exposants/{exhibitor}/logo', [CommercialSocialPublicationController::class, 'logo'])->whereNumber('exhibitor')->name('commercial.social-publications.logo');
     Route::get('/commercial/publications-exposants/{exhibitor}', [CommercialSocialPublicationController::class, 'show'])->whereNumber('exhibitor')->name('commercial.social-publications.show');
@@ -367,6 +376,7 @@ Route::middleware(['auth', 'role:commercial'])->group(function (): void {
     Route::get('/commercial/exposants/{exhibitor}', [CommercialExhibitorController::class, 'show'])->whereNumber('exhibitor')->name('commercial.exhibitors.show');
     Route::get('/commercial/exposants/{exhibitor}/edit', [CommercialExhibitorController::class, 'edit'])->whereNumber('exhibitor')->name('commercial.exhibitors.edit');
     Route::put('/commercial/exposants/{exhibitor}', [CommercialExhibitorController::class, 'update'])->whereNumber('exhibitor')->name('commercial.exhibitors.update');
+    Route::patch('/commercial/exposants/{exhibitor}/sponsoring', [CommercialExhibitorController::class, 'updateSponsorshipStatus'])->whereNumber('exhibitor')->name('commercial.exhibitors.sponsorship.update');
     Route::post('/commercial/exposants/{exhibitor}/access', [CommercialExhibitorController::class, 'createAccess'])->whereNumber('exhibitor')->name('commercial.exhibitors.access');
     Route::post('/commercial/exposants/{exhibitor}/invitation', [CommercialExhibitorController::class, 'resendInvitation'])->whereNumber('exhibitor')->name('commercial.exhibitors.invitation');
     Route::patch('/commercial/exposants/{exhibitor}/access', [CommercialExhibitorController::class, 'toggleAccess'])->whereNumber('exhibitor')->name('commercial.exhibitors.access.toggle');
@@ -608,6 +618,9 @@ Route::middleware(['auth', 'role:responsable_technique'])
     });
 
 Route::middleware(['auth', 'role:exposant'])->group(function (): void {
+    Route::get('/exposant/sponsoring', [ExhibitorSponsorshipController::class, 'index'])->name('exhibitor.sponsorship.index');
+    Route::post('/exposant/sponsoring', [ExhibitorSponsorshipController::class, 'store'])->middleware('throttle:10,1')->name('exhibitor.sponsorship.store');
+    Route::get('/exposant/sponsoring/{sponsorshipRequest}', [ExhibitorSponsorshipController::class, 'show'])->whereNumber('sponsorshipRequest')->name('exhibitor.sponsorship.show');
     Route::get('/exposant/devis', [ExhibitorOrderController::class, 'index'])->name('exhibitor.quotes.index');
     Route::post('/exposant/devis/reservations/{slot}', [ExhibitorOrderController::class, 'requestForSlot'])->whereNumber('slot')->middleware('throttle:10,1')->name('exhibitor.quotes.request.slot');
     Route::post('/exposant/devis/equipements/{equipmentRequest}', [ExhibitorOrderController::class, 'requestForEquipment'])->whereNumber('equipmentRequest')->middleware('throttle:10,1')->name('exhibitor.quotes.request.equipment');

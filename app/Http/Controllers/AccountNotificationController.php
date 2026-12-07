@@ -125,6 +125,37 @@ class AccountNotificationController extends Controller
 
         $data = $item->data ?? [];
 
+        $fallback = route(
+            $this->routePrefix($request) . '.index'
+        );
+
+        if (
+            in_array($data['type'] ?? null, ['sponsorship_request', 'sponsorship_status_updated'], true)
+            && is_scalar($data['sponsorship_request_id'] ?? null)
+            && ctype_digit((string) $data['sponsorship_request_id'])
+            && (int) $data['sponsorship_request_id'] > 0
+        ) {
+            $sponsorshipRequestId = (int) $data['sponsorship_request_id'];
+            $sponsorshipQuery = \App\Models\SponsorshipRequest::query()->whereKey($sponsorshipRequestId);
+
+            if ($user->role === UserRole::Exposant) {
+                $exhibitor = $user->exhibitorProfile()->first();
+                $sponsorshipQuery->where('exhibitor_id', $exhibitor?->id ?? 0);
+            } else {
+                $sponsorshipQuery->whereHas('exhibitor', fn ($query) => $query->where('commercial_id', $user->id));
+            }
+
+            if (! $sponsorshipQuery->exists()) {
+                return redirect()->to($fallback);
+            }
+
+            $route = $user->role === UserRole::Exposant
+                ? 'exhibitor.sponsorship.show'
+                : 'commercial.sponsorship.show';
+
+            return redirect()->route($route, $sponsorshipRequestId);
+        }
+
         // Notifications dyal devis Finance
 if (
     $user->role === UserRole::Exposant
@@ -165,14 +196,11 @@ if (
 return redirect()->route('exhibitor.quotes.index');
 }
 
-        $fallback = route(
-            $this->routePrefix($request) . '.index'
-        );
-
         // Collaboration notifications may only open the current Exhibitor's booking.
         if (
             $user->role === UserRole::Exposant
             && in_array($data['type'] ?? null, [
+                'conference_request_accepted',
                 'conference_message',
                 'conference_support',
                 'conference_support_review',

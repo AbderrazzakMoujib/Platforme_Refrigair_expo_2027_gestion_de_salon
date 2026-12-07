@@ -36,7 +36,7 @@ class CommercialSlotController extends Controller
             ->ordered()
             ->get();
 
-        // Le commercial ne reÃ§oit pas les coordonnÃ©es ni le sujet des clients d'un collÃ¨gue.
+        // Le commercial ne reçoit pas les coordonnées ni le sujet des clients d'un collègue.
         $slots->each(function (Slot $slot) use ($commercial): void {
             $ownerId = $slot->exhibitor_id !== null
                 ? $slot->exhibitor?->commercial_id

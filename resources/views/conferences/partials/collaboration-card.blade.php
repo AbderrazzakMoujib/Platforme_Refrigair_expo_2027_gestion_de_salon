@@ -325,20 +325,54 @@
                 @forelse($messages as $message)
                     @php
                         $mine = (int) $message->sender_id === (int) auth()->id();
+                        $senderRole = $message->sender?->role;
+                        $isExhibitorMessage = $senderRole === \App\Enums\UserRole::Exposant;
+                        $isManagerMessage = $senderRole === \App\Enums\UserRole::ResponsableConferences;
+                        $messageOnRight = $mine;
+                        $companyName = $reservation->exhibitor?->company_name
+                            ?? $message->sender?->name
+                            ?? 'Exposant';
+                        $companyLogo = $reservation->exhibitor?->logo_url;
+                        $companyInitials = $reservation->exhibitor?->initials
+                            ?? (mb_strtoupper(mb_substr(trim($companyName), 0, 2)) ?: 'EX');
+                        $senderName = $isExhibitorMessage
+                            ? $companyName
+                            : ($message->sender?->name ?? 'Responsable Conférences');
+                        $senderAvatar = $isExhibitorMessage
+                            ? $companyLogo
+                            : $message->sender?->profile_photo_url;
+                        $senderInitials = $isExhibitorMessage
+                            ? $companyInitials
+                            : ($message->sender?->initials ?? 'RC');
                     @endphp
 
-                    <div class="flex {{ $mine ? 'justify-end' : 'justify-start' }}">
-                        <div class="max-w-[88%] rounded-2xl px-4 py-3 {{ $mine ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-800' }}">
+                    <div class="flex {{ $messageOnRight ? 'justify-end' : 'justify-start' }}">
+                        <div class="flex min-w-0 max-w-[92%] items-end gap-2">
+                            @if($isExhibitorMessage || $isManagerMessage)
+                                <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-slate-200 bg-white text-[11px] font-extrabold text-[#0F2347] shadow-sm"
+                                      title="{{ $senderName }}">
+                                    @if(filled($senderAvatar))
+                                        <img src="{{ $senderAvatar }}"
+                                             alt="{{ $isExhibitorMessage ? 'Logo de' : 'Photo de profil de' }} {{ $senderName }}"
+                                             loading="lazy"
+                                             class="h-full w-full {{ $isExhibitorMessage ? 'object-contain p-0.5' : 'object-cover' }}">
+                                    @else
+                                        {{ $senderInitials }}
+                                    @endif
+                                </span>
+                            @endif
 
-                            <p class="text-xs font-extrabold">
-                                {{ $mine ? 'Vous' : $message->sender?->name }}
-                            </p>
+                            <div class="min-w-0 max-w-full rounded-2xl px-4 py-3 {{ $messageOnRight ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-800' }}">
+                                <p class="break-words text-xs font-extrabold">
+                                    {{ $isExhibitorMessage || $isManagerMessage ? $senderName : ($mine ? 'Vous' : $senderName) }}
+                                </p>
 
-                            <p class="mt-2 whitespace-pre-line break-words text-sm leading-6">{{ $message->body }}</p>
+                                <p class="mt-2 whitespace-pre-line break-words text-sm leading-6">{{ $message->body }}</p>
 
-                            <p class="mt-2 text-[11px] {{ $mine ? 'text-blue-100' : 'text-slate-500' }}">
-                                {{ $message->created_at?->format('d/m/Y H:i') }}
-                            </p>
+                                <p class="mt-2 text-[11px] {{ $messageOnRight ? 'text-blue-100' : 'text-slate-500' }}">
+                                    {{ $message->created_at?->format('d/m/Y H:i') }}
+                                </p>
+                            </div>
                         </div>
                     </div>
                 @empty

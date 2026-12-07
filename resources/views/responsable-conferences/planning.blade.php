@@ -183,10 +183,15 @@
             @foreach ($spaces as $space)
                 @php
                     $isConference = $space->type === \App\Enums\SpaceType::Conference;
-                    $currentPrice = $space->priceForCurrency('EUR');
-                    $inputValue = (int) old('space_id') === $space->id
+                    $isPriceTarget = (int) old('space_id') === $space->id;
+                    $currentMad = $space->priceForCurrency('MAD');
+                    $currentEur = $space->priceForCurrency('EUR');
+                    $madInput = $isPriceTarget
+                        ? old('price_mad')
+                        : ($currentMad !== null ? number_format((float) $currentMad, 2, '.', '') : '');
+                    $eurInput = $isPriceTarget
                         ? old('price_excl_tax')
-                        : ($currentPrice !== null ? rtrim(rtrim(number_format((float) $currentPrice, 2, '.', ''), '0'), '.') : '');
+                        : ($currentEur !== null ? number_format((float) $currentEur, 2, '.', '') : '');
                 @endphp
                 <article class="rounded-xl border {{ $isConference ? 'border-blue-100 bg-blue-50/40' : 'border-teal-100 bg-teal-50/40' }} p-4">
                     <div class="flex items-start justify-between gap-3">
@@ -195,24 +200,31 @@
                             <p class="mt-0.5 text-xs text-slate-500">{{ $isConference ? 'Créneau de 1 heure' : 'Créneau de 2 heures' }}</p>
                         </div>
                         <p class="text-right">
-                            <span class="block text-2xl font-black text-[#0F2347]">{{ $currentPrice !== null && (float) $currentPrice > 0 ? \App\Models\Space::formatPrice((float) $currentPrice) : 'Tarif à confirmer' }}</span>
-                            <span class="text-xs font-semibold text-slate-500">International EUR HT / créneau</span>
-                            <span class="mt-1 block text-xs font-semibold text-slate-500">Maroc MAD : {{ $space->price_mad !== null && (float) $space->price_mad > 0 ? \App\Support\ExhibitorPricing::format($space->price_mad, 'MAD') : 'Tarif à confirmer' }}</span>
+                            <span class="block text-sm font-bold text-[#0F2347]">Maroc : {{ $currentMad !== null && (float) $currentMad > 0 ? \App\Support\ExhibitorPricing::format($currentMad, 'MAD') : 'Tarif à confirmer' }}</span>
+                            <span class="mt-1 block text-sm font-bold text-[#0F2347]">International : {{ $currentEur !== null && (float) $currentEur > 0 ? \App\Models\Space::formatPrice((float) $currentEur) : 'Tarif à confirmer' }}</span>
+                            <span class="text-xs font-semibold text-slate-500">Tarifs HT / créneau</span>
                         </p>
                     </div>
 
                     <form method="POST" action="{{ route('responsable-conferences.tariffs.update', $space) }}" class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end"
-                          onsubmit="return confirm('Nouveau tarif « {{ $space->type->label() }} » : ' + this.price_excl_tax.value.trim() + ' € HT par créneau.\n\nIl s’appliquera à {{ $space->available_slots_count }} créneau(x) disponible(s) ou en option. Les réservations confirmées gardent leur prix.\n\nConfirmer ?');">
+                          onsubmit="return confirm('Mettre à jour les deux tarifs de {{ $space->type->label() }} ?\n\nMaroc : ' + this.price_mad.value.trim() + ' DH HT\nInternational : ' + this.price_excl_tax.value.trim() + ' € HT\n\nLes réservations confirmées et payées garderont leur prix convenu.');">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="space_id" value="{{ $space->id }}">
-                        <label class="block flex-1 text-xs font-bold text-slate-600">
-                            Nouveau tarif HT (€)
-                            <input type="text" inputmode="numeric" name="price_excl_tax" value="{{ $inputValue }}" required placeholder="ex. 1500"
-                                   class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-[#0F2347]">
-                        </label>
+                        <div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                            <label class="block text-xs font-bold text-slate-600">
+                                Tarif Maroc (MAD / DH)
+                                <input type="text" inputmode="decimal" name="price_mad" value="{{ $madInput }}" required placeholder="ex. 1500,00"
+                                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-[#0F2347] focus:border-[#2563EB] focus:ring-[#2563EB]">
+                            </label>
+                            <label class="block text-xs font-bold text-slate-600">
+                                Tarif international (EUR / €)
+                                <input type="text" inputmode="decimal" name="price_excl_tax" value="{{ $eurInput }}" required placeholder="ex. 150,00"
+                                       class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-[#0F2347] focus:border-[#2563EB] focus:ring-[#2563EB]">
+                            </label>
+                        </div>
                         <button type="submit" class="rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700">
-                            Mettre à jour le tarif
+                            Mettre à jour les tarifs
                         </button>
                     </form>
 

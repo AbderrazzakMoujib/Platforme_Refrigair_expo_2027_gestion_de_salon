@@ -10,10 +10,12 @@ use App\Models\SlotRequest;
 use App\Models\User;
 use App\Mail\CommercialInvitationMail;
 use App\Notifications\SlotConfirmedNotification;
+use App\Notifications\SlotRequestAcceptedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Tests\Concerns\SlotFixtures;
 use Tests\TestCase;
 
@@ -249,7 +251,7 @@ class ResponsibleConferencesTest extends TestCase
         $this->assertSame(SlotRequestStatus::Pending, $second->fresh()->status);
         $this->assertDatabaseCount('slot_request_decisions', 1);
         $this->assertSame($firstExhibitor->id, $this->slot('C3-1')->fresh()->exhibitor_id);
-        Notification::assertSentTo($firstExhibitor->user, SlotConfirmedNotification::class);
+        Notification::assertSentTo($firstExhibitor->user, SlotRequestAcceptedNotification::class);
 
         $this->get(route('responsable-conferences.confirmed'))
             ->assertOk()
@@ -377,6 +379,151 @@ class ResponsibleConferencesTest extends TestCase
 
         // Une demande déjà annulée ne s'annule pas une 2e fois.
         $this->delete(route('responsable-conferences.requests.destroy', $slotRequest))->assertForbidden();
+    }
+
+    public function test_accepting_request_sends_one_personalized_notification_and_email_with_conversation_link(): void
+    {
+        Notification::fake();
+        $this->seedSlots();
+        $exhibitor = $this->exhibitor('Conférence validée');
+        $request = $this->requestFor($exhibitor, 'C3-1', 'C3-2', 'Présentation du produit');
+        $manager = $this->manager();
+
+        $this->actingAs($manager)
+            ->patch(route('responsable-conferences.requests.accept', $request), [
+                'slot_id' => $this->slot('C3-1')->id,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->patch(route('responsable-conferences.requests.accept', $request), [
+            'slot_id' => $this->slot('C3-1')->id,
+        ])->assertForbidden();
+
+        Notification::assertSentToTimes($exhibitor->user, SlotRequestAcceptedNotification::class, 1);
+        Notification::assertNotSentTo($exhibitor->user, SlotConfirmedNotification::class);
+
+        /** @var SlotRequestAcceptedNotification $notification */
+        $notification = Notification::sent($exhibitor->user, SlotRequestAcceptedNotification::class)->first();
+        $payload = $notification->toArray($exhibitor->user);
+
+        $this->assertSame(['mail', 'database'], $notification->via($exhibitor->user));
+        $this->assertSame('conference_request_accepted', $payload['type']);
+        $this->assertSame('Votre demande de conférence a été validée', $payload['title']);
+        $this->assertSame(
+            'Votre demande de réservation a été acceptée par le Responsable Conférences. Veuillez le contacter via la messagerie de votre conférence afin de préciser le programme de votre intervention, les sujets abordés et les démonstrations prévues pendant votre créneau.',
+            $payload['message']
+        );
+        $this->assertSame($request->id, $payload['slot_request_id']);
+        $this->assertSame('C3-1', $payload['slot_code']);
+        $this->assertNotEmpty($payload['slot_date']);
+        $this->assertNotEmpty($payload['slot_time']);
+
+        $mail = $notification->toMail($exhibitor->user);
+        $this->assertSame(
+            route('exhibitor.slots.index', ['conference' => $request->id]).'#conference-followup',
+            $mail->actionUrl
+        );
+        $this->assertContains('Créneau confirmé : C3-1', $mail->introLines);
+    }
+
+    public function test_local_acceptance_persists_database_notification_immediately_without_email(): void
+    {
+        $this->app['env'] = 'local';
+        Mail::fake();
+        $this->seedSlots();
+        $exhibitor = $this->exhibitor('Notification locale');
+        $request = $this->requestFor($exhibitor, 'C3-1', 'C3-2');
+        $manager = $this->manager();
+
+        $this->actingAs($manager)
+            ->patch(route('responsable-conferences.requests.accept', $request), [
+                'slot_id' => $this->slot('C3-1')->id,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $notification = $exhibitor->user->notifications()
+            ->where('type', SlotRequestAcceptedNotification::class)
+            ->firstOrFail();
+
+        $this->actingAs($exhibitor->user)
+            ->get(route('exhibitor.notifications.index'))
+            ->assertOk()
+            ->assertSee('Votre demande de conférence a été validée')
+            ->assertSee('C3-1');
+
+        $this->actingAs($exhibitor->user)
+            ->post(route('exhibitor.notifications.open', $notification->id))
+            ->assertRedirect(route('exhibitor.slots.index', ['conference' => $request->id]).'#conference-followup');
+
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_acceptance_notification_opens_only_the_exhibitors_own_conference_conversation(): void
+    {
+        $this->seedSlots();
+        $owner = $this->exhibitor('Propriétaire de la demande');
+        $other = $this->exhibitor('Autre entreprise');
+        $ownedRequest = $this->requestFor($owner, 'C3-1', 'C3-2');
+        $foreignRequest = $this->requestFor($other, 'C3-3', 'C3-4');
+        $ownedRequest->update([
+            'status' => SlotRequestStatus::Accepted,
+            'assigned_slot_id' => $this->slot('C3-1')->id,
+        ]);
+        $this->slot('C3-1')->update([
+            'status' => SlotStatus::Reserved,
+            'exhibitor_id' => $owner->id,
+        ]);
+        $foreignRequest->update([
+            'status' => SlotRequestStatus::Accepted,
+            'assigned_slot_id' => $this->slot('C3-3')->id,
+        ]);
+        $this->slot('C3-3')->update([
+            'status' => SlotStatus::Reserved,
+            'exhibitor_id' => $other->id,
+        ]);
+
+        $notification = $owner->user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => SlotRequestAcceptedNotification::class,
+            'data' => [
+                'type' => 'conference_request_accepted',
+                'slot_request_id' => $ownedRequest->id,
+            ],
+        ]);
+
+        $this->actingAs($owner->user)
+            ->post(route('exhibitor.notifications.open', $notification->id))
+            ->assertRedirect(route('exhibitor.slots.index', ['conference' => $ownedRequest->id]).'#conference-followup');
+
+        $foreignNotification = $owner->user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => SlotRequestAcceptedNotification::class,
+            'data' => [
+                'type' => 'conference_request_accepted',
+                'slot_request_id' => $foreignRequest->id,
+            ],
+        ]);
+
+        $this->post(route('exhibitor.notifications.open', $foreignNotification->id))
+            ->assertRedirect(route('exhibitor.notifications.index'));
+    }
+
+    public function test_failed_acceptance_transaction_does_not_notify_the_exhibitor(): void
+    {
+        Notification::fake();
+        $this->seedSlots();
+        $exhibitor = $this->exhibitor('Demande non acceptée');
+        $request = $this->requestFor($exhibitor, 'C3-1', 'C3-2');
+        $manager = $this->manager();
+
+        $this->actingAs($manager)
+            ->patch(route('responsable-conferences.requests.accept', $request), [
+                'slot_id' => $this->slot('C3-3')->id,
+            ])
+            ->assertSessionHasErrorsIn('slot-request', 'slot_id');
+
+        $this->assertSame(SlotRequestStatus::Pending, $request->fresh()->status);
+        Notification::assertNotSentTo($exhibitor->user, SlotRequestAcceptedNotification::class);
     }
 
     public function test_a_rejected_request_is_closed_and_cannot_be_cancelled(): void

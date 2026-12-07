@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\ExhibitorPricing;
 use App\Notifications\ConferenceCollaborationNotification;
 use App\Notifications\SlotConfirmedNotification;
+use App\Notifications\SlotRequestAcceptedNotification;
 use App\Notifications\SlotRequestRejectedNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notification;
@@ -412,6 +413,62 @@ class SlotService
     }
 
     /**
+     * Met à jour les deux grilles indépendantes et synchronise uniquement les créneaux
+     * disponibles ou en option dans leur devise. Les réservations vendues restent intactes.
+     *
+     * @return int nombre de créneaux disponibles/options synchronisés
+     */
+    public function updateSpacePrices(Space $space, string|float $priceMad, string|float $priceEur, User $manager): int
+    {
+        Gate::forUser($manager)->authorize('updatePrice', Slot::class);
+
+        return DB::transaction(function () use ($space, $priceMad, $priceEur, $manager): int {
+            $locked = Space::query()->lockForUpdate()->findOrFail($space->id);
+
+            $locked->update([
+                'price_mad' => $priceMad,
+                'price_excl_tax' => $priceEur,
+                'price_updated_by' => $manager->id,
+                'price_updated_at' => now(),
+            ]);
+
+            $availableCount = Slot::query()
+                ->where('space_id', $locked->id)
+                ->where('status', SlotStatus::Available->value)
+                ->update([
+                    'price_excl_tax' => $priceEur,
+                    'price_currency' => 'EUR',
+                    'price_country_code' => null,
+                    'updated_at' => now(),
+                ]);
+
+            $madOptionCount = Slot::query()
+                ->where('space_id', $locked->id)
+                ->where('status', SlotStatus::Option->value)
+                ->where('price_currency', 'MAD')
+                ->update([
+                    'price_excl_tax' => $priceMad,
+                    'price_country_code' => 'MA',
+                    'updated_at' => now(),
+                ]);
+
+            $eurOptionCount = Slot::query()
+                ->where('space_id', $locked->id)
+                ->where('status', SlotStatus::Option->value)
+                ->where(function ($query): void {
+                    $query->whereNull('price_currency')->orWhere('price_currency', 'EUR');
+                })
+                ->update([
+                    'price_excl_tax' => $priceEur,
+                    'price_currency' => 'EUR',
+                    'updated_at' => now(),
+                ]);
+
+            return $availableCount + $madOptionCount + $eurOptionCount;
+        });
+    }
+
+    /**
      * Met à jour les informations métier d'une réservation gérée par le responsable,
      * sans déplacer le créneau : réservation manuelle, ou réservation déjà validée
      * (demande acceptée), qui reste modifiable après validation.
@@ -769,7 +826,8 @@ class SlotService
             return $slot;
         });
 
-        $this->notifyHolder($slot, new SlotConfirmedNotification($slot));
+        // Dispatch only after the outermost transaction commits successfully.
+        DB::afterCommit(fn () => $this->notifyAcceptedRequest($slot, (int) $request->id));
 
         return $slot;
     }
@@ -927,6 +985,33 @@ class SlotService
         }
 
         return false;
+    }
+
+    /**
+     * Local development needs the database notice immediately, without a worker or mail server.
+     * Other environments keep the existing queued mail + database notification behavior.
+     */
+    private function notifyAcceptedRequest(Slot $slot, int $slotRequestId): bool
+    {
+        $exhibitor = $slot->exhibitor()->with('user')->first();
+
+        if (! $exhibitor) {
+            return false;
+        }
+
+        $notification = new SlotRequestAcceptedNotification($slot, $slotRequestId);
+
+        if (app()->environment('local')) {
+            if (! $exhibitor->user) {
+                return false;
+            }
+
+            NotificationFacade::sendNow($exhibitor->user, $notification, ['database']);
+
+            return true;
+        }
+
+        return $this->notifyExhibitor($exhibitor, $notification);
     }
 
     /**

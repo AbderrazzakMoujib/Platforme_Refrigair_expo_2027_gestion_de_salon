@@ -735,6 +735,25 @@
         <main
             class="mx-auto max-w-[1680px] px-4 py-5 sm:px-6 lg:px-7 lg:py-7 2xl:px-9"
         >
+            @unless ($exhibitor?->is_sponsor)
+            <section class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Sponsoring REFRIGAIR EXPO 2027">
+                <a
+                    href="{{ route('exhibitor.sponsorship.index') }}"
+                    aria-label="Ouvrir le formulaire de sponsoring"
+                    class="group block cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-blue-500"
+                >
+                    <div class="relative isolate overflow-hidden">
+                        <img
+                            src="{{ asset('assets/images/Banner Refrigaire Sponsoring.png') }}"
+                            alt="Banni&egrave;re de sponsoring REFRIGAIR EXPO 2027"
+                            class="block h-auto w-full transition duration-200 ease-out group-hover:brightness-95"
+                            loading="eager"
+                        >
+                    </div>
+                </a>
+            </section>
+            @endunless
+
             {{ $slot }}
         </main>
 

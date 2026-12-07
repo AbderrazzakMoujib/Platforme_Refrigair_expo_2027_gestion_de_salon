@@ -5,7 +5,7 @@ namespace App\Http\Requests\Slots;
 use App\Models\Slot;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Nouveau tarif HT d'un espace, saisi par le Responsable Conférences. */
+/** Tarifs marocain et international configurés par le Responsable Conférences. */
 class UpdateSpacePriceForm extends FormRequest
 {
     protected $errorBag = 'price';
@@ -15,45 +15,67 @@ class UpdateSpacePriceForm extends FormRequest
         return $this->user()?->can('updatePrice', Slot::class) ?? false;
     }
 
-    /**
-     * Tarif en euros entiers (les pages et le PDF affichent les prix sans centimes).
-     * Les séparateurs de milliers sont acceptés : « 1500 », « 1 500 », « 1.500 », « 1,500 ».
-     * Un montant avec centimes (« 1500,50 ») est refusé plutôt que mal interprété.
-     */
     protected function prepareForValidation(): void
     {
-        $value = $this->input('price_excl_tax');
-
-        if (! is_string($value)) {
-            return;
-        }
-
-        $value = trim(str_replace(["\u{00A0}", "\u{202F}"], ' ', $value));
-
-        // Groupes de 3 chiffres séparés par espace, point ou virgule → séparateurs de milliers.
-        if (preg_match('/^\d{1,3}(?:[ .,]\d{3})+$/', $value) === 1) {
-            $value = preg_replace('/[ .,]/', '', $value);
-        }
-
-        $this->merge(['price_excl_tax' => $value]);
+        $this->merge([
+            'price_mad' => $this->normalizeAmount($this->input('price_mad')),
+            'price_excl_tax' => $this->normalizeAmount($this->input('price_excl_tax')),
+        ]);
     }
 
     public function rules(): array
     {
+        $amountRules = ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:99999999.99'];
+
         return [
-            'price_excl_tax' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'price_mad' => $amountRules,
+            'price_excl_tax' => $amountRules,
         ];
     }
 
     public function attributes(): array
     {
-        return ['price_excl_tax' => 'tarif HT'];
+        return [
+            'price_mad' => 'tarif Maroc (MAD)',
+            'price_excl_tax' => 'tarif international (EUR)',
+        ];
     }
 
     public function messages(): array
     {
         return [
-            'price_excl_tax.integer' => 'Saisissez le tarif HT en euros entiers, par exemple 1500 ou 1 500.',
+            'price_mad.required' => 'Renseignez le tarif Maroc en MAD.',
+            'price_excl_tax.required' => 'Renseignez le tarif international en EUR.',
+            'price_mad.decimal' => 'Le tarif Maroc peut contenir au maximum deux décimales.',
+            'price_excl_tax.decimal' => 'Le tarif international peut contenir au maximum deux décimales.',
+            'price_mad.gt' => 'Le tarif Maroc doit être supérieur à zéro.',
+            'price_excl_tax.gt' => 'Le tarif international doit être supérieur à zéro.',
         ];
+    }
+
+    private function normalizeAmount(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $value = trim(str_replace(["\u{00A0}", "\u{202F}"], ' ', $value));
+
+        // Formats français : 1 500,50 ou 1.500,50.
+        if (preg_match('/^\d{1,3}(?:[ .]\d{3})+[,]\d{1,2}$/', $value) === 1) {
+            return str_replace(',', '.', preg_replace('/[ .]/', '', $value));
+        }
+
+        // Formats avec séparateur de milliers virgule : 1,500.50.
+        if (preg_match('/^\d{1,3}(?:,\d{3})+[.]\d{1,2}$/', $value) === 1) {
+            return str_replace(',', '', $value);
+        }
+
+        // Les groupes de trois chiffres restent compatibles avec les anciennes saisies : 1.500, 1 500.
+        if (preg_match('/^\d{1,3}(?:[ .,]\d{3})+$/', $value) === 1) {
+            return preg_replace('/[ .,]/', '', $value);
+        }
+
+        return str_replace(',', '.', $value);
     }
 }

@@ -368,6 +368,12 @@
 
                             </span>
 
+                            @if (($data['type'] ?? null) === 'conference_request_accepted' && filled($data['slot_details'] ?? null))
+                                <span class="mt-2 block text-xs font-semibold text-emerald-700">
+                                    Créneau {{ $data['slot_code'] ?? '' }} · {{ $data['slot_details'] }}
+                                </span>
+                            @endif
+
                             <span class="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-400">
 
                                 <span>

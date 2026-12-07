@@ -332,6 +332,81 @@ class ConferenceCollaborationTest extends TestCase
         $this->assertNotNull($managerIncoming->fresh()->read_at);
     }
 
+    public function test_shared_chat_shows_exhibitor_logo_or_initials_and_preserves_role_layouts(): void
+    {
+        $this->seedSlots();
+        $manager = $this->manager();
+        $anotherManager = $this->manager();
+        $manager->update(['name' => 'Hassan Manager', 'profile_photo' => null]);
+        $anotherManager->update(['name' => 'Nadia Manager', 'profile_photo' => 'profiles/nadia.png']);
+        $exhibitor = $this->exhibitor('Société Atlas');
+        $exhibitor->update(['logo' => 'logos/atlas.png']);
+        $request = $this->confirmedRequest($exhibitor, 'C2-1');
+        $exhibitorMessage = $request->conferenceMessages()->create([
+            'sender_id' => $exhibitor->user->id,
+            'body' => 'Message envoyé par l’entreprise',
+        ]);
+        $managerMessage = $request->conferenceMessages()->create([
+            'sender_id' => $anotherManager->id,
+            'body' => 'Réponse du Responsable',
+        ]);
+        $ownRoleMessage = $request->conferenceMessages()->create([
+            'sender_id' => $manager->id,
+            'body' => 'Message du Responsable connecté',
+        ]);
+
+        $logoUrl = $exhibitor->fresh()->logo_url;
+        $managerPhotoUrl = $anotherManager->fresh()->profile_photo_url;
+
+        $this->actingAs($manager)
+            ->get(route('responsable-conferences.supports.show', $request))
+            ->assertOk()
+            ->assertSee($logoUrl)
+            ->assertSee($managerPhotoUrl)
+            ->assertSee('Logo de Société Atlas')
+            ->assertSee('Photo de profil de Nadia Manager')
+            ->assertSee('Société Atlas')
+            ->assertSee('Nadia Manager')
+            ->assertSee('Hassan Manager')
+            ->assertSee($exhibitorMessage->body)
+            ->assertSee($managerMessage->body)
+            ->assertSee($ownRoleMessage->body)
+            ->assertSee('flex justify-end', false)
+            ->assertSee('bg-blue-600 text-white', false);
+
+        $this->actingAs($exhibitor->user)
+            ->get(route('exhibitor.conferences.collaboration.show', $request))
+            ->assertOk()
+            ->assertSee($logoUrl)
+            ->assertSee($managerPhotoUrl)
+            ->assertSee('Société Atlas')
+            ->assertSee('Nadia Manager')
+            ->assertSee($exhibitorMessage->body)
+            ->assertSee($managerMessage->body)
+            ->assertSee($ownRoleMessage->body);
+
+        $this->actingAs($exhibitor->user)
+            ->get(route('exhibitor.slots.index', ['conference' => $request->id]))
+            ->assertOk()
+            ->assertSee($logoUrl)
+            ->assertSee($managerPhotoUrl)
+            ->assertSee('Société Atlas')
+            ->assertSee('Nadia Manager')
+            ->assertSee($exhibitorMessage->body)
+            ->assertSee($managerMessage->body)
+            ->assertSee($ownRoleMessage->body);
+
+        $exhibitor->update(['logo' => null]);
+
+        $this->actingAs($manager)
+            ->get(route('responsable-conferences.supports.show', $request))
+            ->assertOk()
+            ->assertDontSee($logoUrl)
+            ->assertSee('SO')
+            ->assertSee('HM')
+            ->assertSee($exhibitorMessage->body);
+    }
+
     public function test_collaboration_notifications_mark_read_and_open_the_owned_conversation(): void
     {
         $this->seedSlots();

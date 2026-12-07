@@ -1059,12 +1059,41 @@
                     </div>
                     <div class="max-h-[290px] min-h-44 flex-1 space-y-2 overflow-y-auto p-3" aria-label="Messages de la conférence">
                         @forelse($selectedConference->conferenceMessages->sortBy('id')->take(-15) as $message)
-                            @php $mine = (int) $message->sender_id === (int) auth()->id(); @endphp
+                            @php
+                                $mine = (int) $message->sender_id === (int) auth()->id();
+                                $senderRole = $message->sender?->role;
+                                $isExhibitorMessage = $senderRole === \App\Enums\UserRole::Exposant;
+                                $isManagerMessage = $senderRole === \App\Enums\UserRole::ResponsableConferences;
+                                $senderName = $isExhibitorMessage
+                                    ? $exhibitor->company_name
+                                    : ($message->sender?->name ?? 'Responsable Conférences');
+                                $senderAvatar = $isExhibitorMessage
+                                    ? $exhibitor->logo_url
+                                    : $message->sender?->profile_photo_url;
+                                $senderInitials = $isExhibitorMessage
+                                    ? $exhibitor->initials
+                                    : ($message->sender?->initials ?? 'RC');
+                            @endphp
                             <div class="flex {{ $mine ? 'justify-end' : 'justify-start' }}">
-                                <div class="max-w-[90%] rounded-xl px-3 py-2 {{ $mine ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-800' }}">
-                                    <p class="text-[11px] font-bold">{{ $mine ? 'Vous' : ($message->sender?->name ?? 'Responsable Conférences') }}</p>
-                                    <p class="mt-1 whitespace-pre-wrap break-words text-xs">{{ $message->body }}</p>
-                                    <p class="mt-1 text-[10px] {{ $mine ? 'text-blue-100' : 'text-slate-500' }}">{{ $message->created_at?->format('d/m H:i') }}</p>
+                                <div class="flex min-w-0 max-w-[92%] items-end gap-2">
+                                    @if($isExhibitorMessage || $isManagerMessage)
+                                        <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border border-slate-200 bg-white text-[10px] font-extrabold text-[#0F2347] shadow-sm"
+                                              title="{{ $senderName }}">
+                                            @if(filled($senderAvatar))
+                                                <img src="{{ $senderAvatar }}"
+                                                     alt="{{ $isExhibitorMessage ? 'Logo de' : 'Photo de profil de' }} {{ $senderName }}"
+                                                     loading="lazy"
+                                                     class="h-full w-full {{ $isExhibitorMessage ? 'object-contain p-0.5' : 'object-cover' }}">
+                                            @else
+                                                {{ $senderInitials }}
+                                            @endif
+                                        </span>
+                                    @endif
+                                    <div class="min-w-0 max-w-full rounded-xl px-3 py-2 {{ $mine ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-800' }}">
+                                        <p class="break-words text-[11px] font-bold">{{ $isExhibitorMessage || $isManagerMessage ? $senderName : ($mine ? 'Vous' : $senderName) }}</p>
+                                        <p class="mt-1 whitespace-pre-wrap break-words text-xs">{{ $message->body }}</p>
+                                        <p class="mt-1 text-[10px] {{ $mine ? 'text-blue-100' : 'text-slate-500' }}">{{ $message->created_at?->format('d/m H:i') }}</p>
+                                    </div>
                                 </div>
                             </div>
                         @empty

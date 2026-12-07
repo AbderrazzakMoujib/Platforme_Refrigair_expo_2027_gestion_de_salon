@@ -26,6 +26,7 @@ class Exhibitor extends Model
         'authorized_badges',
         'country_code',
         'logo',
+        'is_sponsor',
     ];
 
     protected function casts(): array
@@ -33,6 +34,7 @@ class Exhibitor extends Model
         return [
             'area_sqm' => 'decimal:2',
             'authorized_badges' => 'integer',
+            'is_sponsor' => 'boolean',
         ];
     }
 
@@ -95,6 +97,11 @@ class Exhibitor extends Model
     public function slotRequests(): HasMany
     {
         return $this->hasMany(SlotRequest::class);
+    }
+
+    public function sponsorshipRequests(): HasMany
+    {
+        return $this->hasMany(SponsorshipRequest::class);
     }
 
     public function countryChanges(): HasMany

@@ -162,6 +162,31 @@ class CommercialExhibitorController extends Controller
         ]);
     }
 
+    public function updateSponsorshipStatus(
+        Request $request,
+        Exhibitor $exhibitor
+    ): RedirectResponse {
+        $data = $request->validate([
+            'is_sponsor' => ['required', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($request, $exhibitor, $data): void {
+            $locked = Exhibitor::query()
+                ->where('commercial_id', $request->user()->id)
+                ->lockForUpdate()
+                ->findOrFail($exhibitor->id);
+
+            $locked->is_sponsor = (bool) $data['is_sponsor'];
+            $locked->save();
+        });
+
+        return redirect()
+            ->route('commercial.exhibitors.show', $exhibitor)
+            ->with('status', $data['is_sponsor']
+                ? 'Le statut de sponsor de l’exposant a été activé.'
+                : 'Le statut de sponsor de l’exposant a été désactivé.');
+    }
+
     public function edit(
         Request $request,
         Exhibitor $exhibitor
@@ -370,7 +395,7 @@ class CommercialExhibitorController extends Controller
 
     private function validated(Request $request, bool $creating = false): array
     {
-        return $request->validate([
+        $rules = [
             'company_name' => [
                 'required', 'string', 'max:255',
             ],
@@ -412,7 +437,13 @@ class CommercialExhibitorController extends Controller
                 'max:2048',
                 'dimensions:max_width=4096,max_height=4096',
             ],
-        ]);
+        ];
+
+        if (! $creating) {
+            $rules['is_sponsor'] = ['sometimes', 'boolean'];
+        }
+
+        return $request->validate($rules);
     }
 
     private function layoutData($commercial): array

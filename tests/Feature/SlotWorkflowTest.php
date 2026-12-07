@@ -7,6 +7,7 @@ use App\Enums\SlotStatus;
 use App\Models\SlotRequest;
 use App\Models\User;
 use App\Notifications\SlotConfirmedNotification;
+use App\Notifications\SlotRequestAcceptedNotification;
 use App\Notifications\SlotEveReminderNotification;
 use App\Notifications\SlotRequestRejectedNotification;
 use App\Notifications\SlotSupportReminderNotification;
@@ -192,7 +193,7 @@ class SlotWorkflowTest extends TestCase
 
         Notification::assertSentTo(
             $exhibitor->user,
-            SlotConfirmedNotification::class
+            SlotRequestAcceptedNotification::class
         );
     }
 
@@ -242,7 +243,7 @@ class SlotWorkflowTest extends TestCase
 
         Notification::assertSentTo(
             $exhibitor->user,
-            SlotConfirmedNotification::class
+            SlotRequestAcceptedNotification::class
         );
     }
 

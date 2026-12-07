@@ -330,6 +330,19 @@
 
                     </div>
 
+                    <form method="POST" action="{{ route('commercial.exhibitors.sponsorship.update', $exhibitor) }}" class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="is_sponsor" value="0">
+                        <label class="flex cursor-pointer items-start gap-3 text-sm font-semibold text-[#0F2347]">
+                            <input type="checkbox" name="is_sponsor" value="1" @checked(old('is_sponsor', $exhibitor->is_sponsor)) class="mt-0.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                            <span>Cet exposant est déjà sponsor du salon</span>
+                        </label>
+                        <button type="submit" class="w-full rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700">
+                            Enregistrer
+                        </button>
+                    </form>
+
                     @if (! $hasAccount)
 
                         <form method="POST"

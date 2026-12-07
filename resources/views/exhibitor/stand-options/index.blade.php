@@ -14,8 +14,9 @@
         ->count();
 
     $tariffCurrency = $exhibitor->country_code === 'MA' ? 'MAD' : (filled($exhibitor->country_code) ? 'EUR' : null);
-    $formatPrice = fn ($amount, $currency = $tariffCurrency) =>
-        number_format((float) $amount, 2, ',', ' ') . ' ' . ($currency === 'MAD' ? 'DH' : '€');
+    $formatPrice = fn ($amount, $currency = null) =>
+    number_format((float) $amount, 2, ',', ' ') . ' ' .
+    (($currency ?? $tariffCurrency) === 'MAD' ? 'DH' : '€');
 @endphp
 
 <div class="space-y-6">
@@ -158,10 +159,10 @@
                 </p>
 
                 <p id="stat-total"
-                   aria-live="polite"
-                   class="mt-1 text-2xl font-extrabold text-[#0F2347]">
-                    0,00 DH
-                </p>
+   aria-live="polite"
+   class="mt-1 text-2xl font-extrabold text-[#0F2347]">
+    {{ $tariffCurrency === 'MAD' ? '0,00 DH' : ($tariffCurrency === 'EUR' ? '0,00 €' : '—') }}
+</p>
             </div>
 
         </article>
@@ -588,10 +589,10 @@
                             </span>
 
                             <strong id="cart-total"
-                                    aria-live="polite"
-                                    class="text-xl font-extrabold text-blue-700">
-                                0,00 DH
-                            </strong>
+        aria-live="polite"
+        class="text-xl font-extrabold text-blue-700">
+    {{ $tariffCurrency === 'MAD' ? '0,00 DH' : ($tariffCurrency === 'EUR' ? '0,00 €' : '—') }}
+</strong>
 
                         </div>
 

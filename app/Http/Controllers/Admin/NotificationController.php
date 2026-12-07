@@ -169,6 +169,26 @@ public function open(
 
     $fallback = route('admin.notifications.index');
 
+    if (($data['type'] ?? null) === 'sponsorship_request') {
+        $sponsorshipRequestId = $data['sponsorship_request_id'] ?? null;
+
+        if (
+            ! is_scalar($sponsorshipRequestId)
+            || ! ctype_digit((string) $sponsorshipRequestId)
+            || (int) $sponsorshipRequestId < 1
+        ) {
+            return redirect()->to($fallback);
+        }
+
+        $exists = \App\Models\SponsorshipRequest::query()
+            ->whereKey((int) $sponsorshipRequestId)
+            ->exists();
+
+        return $exists
+            ? redirect()->route('admin.sponsorship.show', (int) $sponsorshipRequestId)
+            : redirect()->to($fallback);
+    }
+
     // Notification d'une demande d'équipements
     if (($data['type'] ?? null) === 'equipment_request') {
         $id = $data['equipment_request_id'] ?? null;

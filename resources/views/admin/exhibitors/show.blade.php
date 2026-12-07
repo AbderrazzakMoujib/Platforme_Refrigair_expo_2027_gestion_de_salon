@@ -163,6 +163,17 @@
                         @endif
                     </dd>
                 </div>
+
+                <div>
+                    <dt class="text-xs text-slate-500">Statut Sponsor du salon</dt>
+                    <dd class="mt-2">
+                        @if ($exhibitor->is_sponsor)
+                            <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Sponsor confirmé</span>
+                        @else
+                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Non sponsor</span>
+                        @endif
+                    </dd>
+                </div>
             </dl>
 
             @if ($exhibitor->commercial)

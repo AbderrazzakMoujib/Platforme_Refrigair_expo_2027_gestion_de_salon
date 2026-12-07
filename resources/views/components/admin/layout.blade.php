@@ -128,6 +128,12 @@
                     'active' => request()->routeIs('admin.support.*'),
                 ],
                 [
+                    'label' => 'Demandes de sponsoring',
+                    'icon' => 'badge',
+                    'route' => 'admin.sponsorship.index',
+                    'active' => request()->routeIs('admin.sponsorship.*'),
+                ],
+                [
                     'label' => 'Notifications',
                     'icon' => 'bell',
                     'route' => 'admin.notifications.index',

@@ -34,6 +34,12 @@
             'active' => request()->routeIs('commercial.social-publications.*'),
         ],
         [
+            'label' => 'Demandes de sponsoring',
+            'icon' => 'badge',
+            'route' => 'commercial.sponsorship.index',
+            'active' => request()->routeIs('commercial.sponsorship.*'),
+        ],
+        [
             'label' => 'Badges',
             'icon' => 'badge',
             'route' => 'commercial.badges.index',

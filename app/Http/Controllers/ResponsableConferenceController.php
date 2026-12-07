@@ -210,17 +210,22 @@ public function updateReservation(UpdateManualReservationForm $request, Slot $sl
 /** Nouveau tarif HT d'un espace : appliqué aux créneaux disponibles et aux options. */
 public function updatePrice(UpdateSpacePriceForm $request, Space $space, SlotService $service): RedirectResponse
 {
-    $price = (float) $request->validated('price_excl_tax');
-    $updated = $service->updateSpacePrice($space, $price, $request->user());
+    $prices = $request->validated();
+    $updated = $service->updateSpacePrices(
+        $space,
+        $prices['price_mad'],
+        $prices['price_excl_tax'],
+        $request->user()
+    );
 
     return redirect()
         ->route('responsable-conferences.planning')
         ->with('status', sprintf(
-            'Tarif « %s » mis à jour : %s HT. %d créneau%s (disponibles ou en option) au nouveau tarif ; les réservations confirmées gardent leur prix.',
+            'Tarifs de « %s » mis à jour : Maroc %s · International %s. %d créneau(x) disponible(s) ou en option synchronisé(s) ; les réservations et paiements confirmés gardent leur prix convenu.',
             $space->type->label(),
-            Space::formatPrice($price),
-            $updated,
-            $updated > 1 ? 'x' : ''
+            \App\Support\ExhibitorPricing::format($prices['price_mad'], 'MAD'),
+            Space::formatPrice((float) $prices['price_excl_tax']),
+            $updated
         ));
 }
 

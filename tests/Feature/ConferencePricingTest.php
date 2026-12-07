@@ -7,6 +7,7 @@ use App\Enums\SlotStatus;
 use App\Enums\SpaceType;
 use App\Models\Space;
 use App\Models\User;
+use App\Services\OrderService;
 use App\Services\SlotService;
 use App\Support\SlotCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,13 +53,14 @@ class ConferencePricingTest extends TestCase
         $this->slot('C3-1')->update(['status' => SlotStatus::Paid, 'exhibitor_name' => 'Client payé']);
 
         $this->actingAs($manager)
-            ->put(route('responsable-conferences.tariffs.update', $conference), ['price_excl_tax' => '1 800'])
+            ->put(route('responsable-conferences.tariffs.update', $conference), ['price_mad' => '21000.50', 'price_excl_tax' => '1 800'])
             ->assertRedirect(route('responsable-conferences.planning'))
-            ->assertSessionHas('status', fn (string $message) => str_contains($message, '1 800 €')
-                && str_contains($message, '10 créneaux (disponibles ou en option)'));
-
+            ->assertSessionHas('status', fn (string $message) => str_contains($message, 'International 1 800')
+                && str_contains($message, 'Maroc 21 000,50 DH')
+                && str_contains($message, 'synchronis'));
         $conference->refresh();
         $this->assertSame(1800.0, $conference->currentPrice());
+        $this->assertSame('21000.50', $conference->fresh()->price_mad);
         $this->assertSame($manager->id, $conference->price_updated_by);
         $this->assertNotNull($conference->price_updated_at);
 
@@ -96,20 +98,106 @@ class ConferencePricingTest extends TestCase
         $space = $this->space(SpaceType::Conference);
         $this->actingAs($this->manager());
 
-        // Vide, texte, négatif, centimes (refusés plutôt que mal interprétés), trop grand.
-        foreach (['', 'abc', '-10', '1500,50', '1499.9', '2000000'] as $invalid) {
-            $this->put(route('responsable-conferences.tariffs.update', $space), ['price_excl_tax' => $invalid])
-                ->assertSessionHasErrors('price_excl_tax', null, 'price');
+        $this->put(route('responsable-conferences.tariffs.update', $space), [
+            'price_mad' => '1500,50',
+            'price_excl_tax' => '1800.25',
+        ])->assertRedirect(route('responsable-conferences.planning'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('1500.50', $space->fresh()->price_mad);
+        $this->assertSame('1800.25', $space->fresh()->price_excl_tax);
+
+        foreach (['', 'abc', '-10', '1500,999', '100000000'] as $invalid) {
+            $this->put(route('responsable-conferences.tariffs.update', $space), [
+                'price_mad' => $invalid,
+                'price_excl_tax' => '1800.25',
+            ])->assertSessionHasErrors('price_mad', null, 'price');
         }
 
-        $this->assertSame(1500.0, $space->fresh()->currentPrice());
-
-        // Séparateurs de milliers : « 1.750 » vaut bien 1 750 €, et non 1,75 €.
-        foreach (['1.750' => 1750.0, '1 800' => 1800.0, '1,900' => 1900.0, "2\u{00A0}000" => 2000.0, '950' => 950.0] as $input => $expected) {
-            $this->put(route('responsable-conferences.tariffs.update', $space), ['price_excl_tax' => $input])
-                ->assertSessionHasNoErrors('price');
-            $this->assertSame($expected, $space->fresh()->currentPrice(), "Saisie « {$input} »");
+        foreach (['', 'abc', '-10', '1499.999', '100000000'] as $invalid) {
+            $this->put(route('responsable-conferences.tariffs.update', $space), [
+                'price_mad' => '1500.50',
+                'price_excl_tax' => $invalid,
+            ])->assertSessionHasErrors('price_excl_tax', null, 'price');
         }
+    }
+
+    public function test_manager_updates_both_tariff_grids_without_changing_reserved_paid_or_quote_snapshots(): void
+    {
+        $this->seedSlots();
+        $manager = $this->manager();
+        $space = $this->space(SpaceType::Conference);
+
+        $madOption = $this->slot('C2-1');
+        $madOption->update([
+            'status' => SlotStatus::Option,
+            'exhibitor_name' => 'Morocco option',
+            'price_excl_tax' => '12000.00',
+            'price_currency' => 'MAD',
+            'price_country_code' => 'MA',
+        ]);
+        $eurOption = $this->slot('C2-3');
+        $eurOption->update([
+            'status' => SlotStatus::Option,
+            'exhibitor_name' => 'International option',
+            'price_excl_tax' => '1600.00',
+            'price_currency' => 'EUR',
+            'price_country_code' => 'FR',
+        ]);
+
+        $reserved = $this->slot('C2-2');
+        $reserved->update([
+            'status' => SlotStatus::Reserved,
+            'exhibitor_name' => 'Confirmed reservation',
+            'price_excl_tax' => '14000.00',
+            'price_currency' => 'MAD',
+            'price_country_code' => 'MA',
+        ]);
+        $paid = $this->slot('C3-1');
+        $paid->update([
+            'status' => SlotStatus::Paid,
+            'exhibitor_name' => 'Paid reservation',
+            'price_excl_tax' => '1700.00',
+            'price_currency' => 'EUR',
+            'price_country_code' => 'FR',
+        ]);
+
+        $exhibitor = $this->exhibitor('Historical tariff');
+        $historicSlot = $this->slot('C3-2');
+        $historicSlot->update([
+            'status' => SlotStatus::Reserved,
+            'exhibitor_id' => $exhibitor->id,
+            'price_excl_tax' => '1500.00',
+            'price_currency' => 'EUR',
+            'price_country_code' => 'FR',
+        ]);
+        $order = app(OrderService::class)->requestForSlot($exhibitor->user, $historicSlot, 'RC-HIST-001');
+
+        $this->actingAs($manager)
+            ->put(route('responsable-conferences.tariffs.update', $space), [
+                'price_mad' => '1850,50',
+                'price_excl_tax' => '1750.25',
+            ])
+            ->assertRedirect(route('responsable-conferences.planning'))
+            ->assertSessionHasNoErrors();
+
+        $space->refresh();
+        $this->assertSame('1850.50', $space->price_mad);
+        $this->assertSame('1750.25', $space->price_excl_tax);
+
+        $this->assertSame('1850.50', $madOption->fresh()->price_excl_tax);
+        $this->assertSame('MAD', $madOption->fresh()->price_currency);
+        $this->assertSame('1750.25', $eurOption->fresh()->price_excl_tax);
+        $this->assertSame('EUR', $eurOption->fresh()->price_currency);
+        $this->assertSame('14000.00', $reserved->fresh()->price_excl_tax);
+        $this->assertSame('MAD', $reserved->fresh()->price_currency);
+        $this->assertSame('1700.00', $paid->fresh()->price_excl_tax);
+        $this->assertSame('EUR', $paid->fresh()->price_currency);
+
+        $this->assertSame('FR', $order->pricing_snapshot['country_code']);
+        $this->assertSame('EUR', $order->currency);
+        $this->assertSame('1500.00', $order->items->first()->source_snapshot['price_snapshot']);
+        $this->assertSame('1500.00', $order->items->first()->source_snapshot['source_unit_amount']);
     }
 
     public function test_a_released_slot_takes_the_current_tariff_again(): void
