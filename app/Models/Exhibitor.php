@@ -22,6 +22,7 @@ class Exhibitor extends Model
         'email',
         'phone',
         'stand_number',
+        'stand_type',
         'area_sqm',
         'authorized_badges',
         'country_code',
@@ -36,6 +37,13 @@ class Exhibitor extends Model
             'authorized_badges' => 'integer',
             'is_sponsor' => 'boolean',
         ];
+    }
+
+    /** Whether this exhibitor may browse or request stand equipment. */
+    public function canAccessStandEquipmentModules(): bool
+    {
+        // Keep the historical behavior for rows created before this field existed.
+        return ($this->stand_type ?: 'equipe') === 'equipe';
     }
 
     protected static function booted(): void

@@ -32,13 +32,15 @@ class ExhibitorOrderController extends Controller
             ->orderBy('start_time')
             ->get();
 
-        $eligibleEquipmentRequests = EquipmentRequest::query()
-            ->where('exhibitor_id', $exhibitor->id)
-            ->where('status', 'approved')
-            ->whereDoesntHave('items.orderItem')
-            ->with('items')
-            ->latest()
-            ->get();
+        $eligibleEquipmentRequests = $exhibitor->canAccessStandEquipmentModules()
+            ? EquipmentRequest::query()
+                ->where('exhibitor_id', $exhibitor->id)
+                ->where('status', 'approved')
+                ->whereDoesntHave('items.orderItem')
+                ->with('items')
+                ->latest()
+                ->get()
+            : collect();
 
         return view('exhibitor.quotes.index', [
             'user' => $request->user(),

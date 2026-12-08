@@ -109,6 +109,7 @@ class AuthenticationTest extends TestCase
             'email' => 'sara@froid-atlas.test',
             'phone' => '+212600000000',
             'stand_number' => 'A12',
+            'stand_type' => 'equipe',
             'area_sqm' => '24.5',
             'authorized_badges' => '3',
             'country_code' => 'FR',
@@ -156,6 +157,7 @@ class AuthenticationTest extends TestCase
                 'email' => 'not-an-email',
                 'phone' => '',
                 'stand_number' => '',
+                'stand_type' => '',
                 'area_sqm' => '0',
                 'authorized_badges' => '-1',
             ])
@@ -165,6 +167,7 @@ class AuthenticationTest extends TestCase
                 'email',
                 'phone',
                 'stand_number',
+                'stand_type',
                 'area_sqm',
                 'authorized_badges',
             ]);
@@ -239,6 +242,7 @@ class AuthenticationTest extends TestCase
             'email' => 'client-account@example.test',
             'phone' => '+212600000001',
             'stand_number' => 'D4',
+            'stand_type' => 'equipe',
             'area_sqm' => 18,
             'authorized_badges' => 4,
             'country_code' => 'FR',

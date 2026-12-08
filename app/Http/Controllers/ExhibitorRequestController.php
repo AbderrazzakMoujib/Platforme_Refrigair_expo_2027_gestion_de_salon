@@ -18,6 +18,12 @@ class ExhibitorRequestController extends Controller
             ->exhibitorProfile()
             ->firstOrFail();
 
+        $equipmentReadOnly = ! $exhibitor->canAccessStandEquipmentModules();
+        abort_unless(
+            ! $equipmentReadOnly || $exhibitor->equipmentRequests()->exists(),
+            403
+        );
+
         $filters = $request->validate([
             'search' => [
                 'nullable', 'string', 'max:255',
@@ -125,6 +131,7 @@ class ExhibitorRequestController extends Controller
         return view('exhibitor.requests.index', [
             'user' => $user,
             'exhibitor' => $exhibitor,
+            'equipmentReadOnly' => $equipmentReadOnly,
             'requests' => $requests,
             'selectedRequest' => $selectedRequest,
             'salon' => $salon,

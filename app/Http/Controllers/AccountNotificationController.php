@@ -46,14 +46,19 @@ class AccountNotificationController extends Controller
         ? $user->exhibitorProfile()->firstOrFail()
         : null;
 
-    $notifications = $user
-        ->notifications()
-        ->latest()
-        ->paginate(12);
+    $hideEquipmentNotifications = $isExhibitor
+        && ! $exhibitor?->canAccessStandEquipmentModules();
 
-    $unreadCount = $user
-        ->unreadNotifications()
-        ->count();
+    $notificationsQuery = $user->notifications();
+    $unreadQuery = $user->unreadNotifications();
+
+    if ($hideEquipmentNotifications) {
+        $this->excludeEquipmentNotifications($notificationsQuery);
+        $this->excludeEquipmentNotifications($unreadQuery);
+    }
+
+    $notifications = $notificationsQuery->latest()->paginate(12);
+    $unreadCount = $unreadQuery->count();
 
     // Récupérer les demandes liées aux notifications.
 
@@ -121,9 +126,17 @@ class AccountNotificationController extends Controller
             ->notifications()
             ->findOrFail($notification);
 
-        $item->markAsRead();
-
         $data = $item->data ?? [];
+
+        if (
+            $user->role === UserRole::Exposant
+            && ($data['type'] ?? null) === 'equipment_request'
+            && ! $user->exhibitorProfile()->first()?->canAccessStandEquipmentModules()
+        ) {
+            return redirect()->to(route('exposant.index'));
+        }
+
+        $item->markAsRead();
 
         $fallback = route(
             $this->routePrefix($request) . '.index'
@@ -358,15 +371,29 @@ return redirect()->route('exhibitor.quotes.index');
     ): RedirectResponse {
         $this->allowed($request);
 
-        $request->user()
-            ->unreadNotifications()
-            ->update([
-                'read_at' => now(),
-            ]);
+        $user = $request->user();
+        $unread = $user->unreadNotifications();
+
+        if (
+            $user->role === UserRole::Exposant
+            && ! $user->exhibitorProfile()->first()?->canAccessStandEquipmentModules()
+        ) {
+            $this->excludeEquipmentNotifications($unread);
+        }
+
+        $unread->update(['read_at' => now()]);
 
         return back()->with(
             'status',
             'Toutes les notifications ont été marquées comme lues.'
         );
+    }
+
+    private function excludeEquipmentNotifications($query): void
+    {
+        $query->where(function ($query): void {
+            $query->whereNull('data->type')
+                ->orWhere('data->type', '!=', 'equipment_request');
+        });
     }
 }

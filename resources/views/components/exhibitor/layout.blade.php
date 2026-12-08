@@ -2,6 +2,9 @@
 @props(['user', 'exhibitor' => null])
 
 @php
+    $canAccessStandEquipment = $exhibitor?->canAccessStandEquipmentModules() ?? false;
+    $hasEquipmentHistory = $exhibitor
+        && ($canAccessStandEquipment || $exhibitor->equipmentRequests()->exists());
     /*
     |--------------------------------------------------------------------------
     | NAVIGATION EXPOSANT
@@ -51,24 +54,24 @@
             'url' => route('exhibitor.badges.index'),
             'active' => request()->routeIs('exhibitor.badges.*'),
         ],
-        [
+        ...($canAccessStandEquipment ? [[
             'label' => 'Options du stand',
             'icon' => 'cart',
             'url' => route('exhibitor.stand-options.index'),
             'active' => request()->routeIs('exhibitor.stand-options.*'),
-        ],
+        ]] : []),
         [
             'label' => 'Mes devis',
             'icon' => 'file-pdf',
             'url' => route('exhibitor.quotes.index'),
             'active' => request()->routeIs('exhibitor.quotes.*'),
         ],
-        [
+        ...($hasEquipmentHistory ? [[
             'label' => 'Mes demandes',
             'icon' => 'requests',
             'url' => route('exhibitor.requests.index'),
             'active' => request()->routeIs('exhibitor.requests.*'),
-        ],
+        ]] : []),
         [
             'label' => 'Conférences & Lounge',
             'icon' => 'calendar',
@@ -744,7 +747,7 @@
                 >
                     <div class="relative isolate overflow-hidden">
                         <img
-                            src="{{ asset('assets/images/Banner Refrigaire Sponsoring.png') }}"
+                            src="{{ asset('assets/images/Banner Refrigaire Sponsoring.jpeg') }}"
                             alt="Banni&egrave;re de sponsoring REFRIGAIR EXPO 2027"
                             class="block h-auto w-full transition duration-200 ease-out group-hover:brightness-95"
                             loading="eager"

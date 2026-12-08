@@ -159,7 +159,7 @@
 
         <div class="pg-doc">
             <div class="pg-brand"><img src="{{ $logo }}" alt="Refrigair Expo 2027 – 5e édition"></div>
-            <h2 class="pg-title">Programme officiel<br>Refrigair Expo 2027</h2>
+            <h2 class="pg-title">Programme provisoire<br>Refrigair Expo 2027</h2>
             <p class="pg-subtitle">REFRIGAIR EXPO 2027 – 5ème édition – Du 2 au 4 février 2027 – OFEC, Casablanca</p>
             <nav aria-label="Sommaire du programme" style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:.8rem;font-weight:700">
                 <a href="#programme-scientifique" class="pg-btn pg-btn-outline" style="padding:6px 12px">1. Programme scientifique</a>

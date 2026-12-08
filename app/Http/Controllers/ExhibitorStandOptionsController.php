@@ -15,9 +15,13 @@ class ExhibitorStandOptionsController extends Controller
 {
     private function exhibitor(Request $request)
     {
-        return $request->user()
+        $exhibitor = $request->user()
             ->exhibitorProfile()
             ->firstOrFail();
+
+        abort_unless($exhibitor->canAccessStandEquipmentModules(), 403);
+
+        return $exhibitor;
     }
 
     public function index(Request $request): View

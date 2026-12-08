@@ -36,6 +36,7 @@
             ['Email', $exhibitor->email, 'inbox'],
             ['Téléphone', $exhibitor->phone, 'users'],
             ['Stand', $exhibitor->stand_number, 'box'],
+            ['Type de stand', $exhibitor->stand_type === 'nu' ? 'Stand Nu — Espace uniquement' : 'Stand Équipé — Table et deux chaises', 'layers'],
             ['Surface', $exhibitor->area_sqm . ' m²', 'layers'],
             ['Créé le', $exhibitor->created_at?->format('d/m/Y'), 'calendar'],
             ['Commercial responsable', $commercial->name, 'users'],

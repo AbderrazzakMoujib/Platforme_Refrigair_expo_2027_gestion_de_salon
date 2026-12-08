@@ -172,6 +172,7 @@
                 </div>
             </a>
 
+            @if ($exhibitor->canAccessStandEquipmentModules())
             {{-- EQUIPEMENTS --}}
 
             <a
@@ -203,6 +204,7 @@
                     </p>
                 </div>
             </a>
+            @endif
 
             {{-- CONFERENCES --}}
 
@@ -292,7 +294,6 @@
                                 {{ $catalogLabel }}
                             </span>
                         </div>
-
                         <div class="flex items-center justify-between gap-3 py-3">
                             <span class="text-sm font-semibold text-slate-700">
                                 Badges ({{ $badgeCount }}/{{ $authorizedBadges }})
@@ -302,6 +303,7 @@
                             </span>
                         </div>
 
+                        @if ($exhibitor->canAccessStandEquipmentModules())
                         <div class="flex items-center justify-between gap-3 py-3">
                             <span class="text-sm font-semibold text-slate-700">
                                 Équipements
@@ -313,6 +315,7 @@
                                     : $requestsCount . ' demande(s)' }}
                             </span>
                         </div>
+                        @endif
 
                         <div class="flex items-center justify-between gap-3 py-3">
                             <span class="text-sm font-semibold text-slate-700">
@@ -504,6 +507,7 @@
                         Gérer mes badges
                     </a>
 
+                    @if ($exhibitor->canAccessStandEquipmentModules())
                     <a
                         href="{{ route('exhibitor.stand-options.index') }}"
                         class="flex min-h-32 flex-col items-center justify-center gap-3 rounded-xl bg-violet-50 p-3 text-center text-xs font-bold text-violet-800 transition hover:bg-violet-100"
@@ -515,6 +519,7 @@
 
                         Demander des équipements
                     </a>
+                    @endif
 
                     <a
                         href="{{ route('exhibitor.slots.index') }}"
@@ -546,7 +551,7 @@
 {{-- ======================================== --}}
 
 <article
-    class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-5"
+    class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 {{ $exhibitor->canAccessStandEquipmentModules() ? 'xl:col-span-5' : 'xl:col-span-12' }}"
 >
 
     {{-- HEADER --}}
@@ -762,6 +767,7 @@
 
             {{-- DERNIERES DEMANDES --}}
 
+            @if ($exhibitor->canAccessStandEquipmentModules())
             <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-7">
 
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -853,6 +859,7 @@
                 </div>
 
             </article>
+            @endif
 
         </section>
 

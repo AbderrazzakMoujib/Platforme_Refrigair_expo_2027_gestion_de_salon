@@ -132,7 +132,7 @@ class AccountInvitationTest extends TestCase
         $this->actingAs($commercial)->post(route('commercial.exhibitors.store'), [
             'company_name' => 'Atlas Froid', 'contact_name' => 'Samira Atlas',
             'email' => 'samira@example.test', 'phone' => '0600000001',
-            'stand_number' => 'A12', 'area_sqm' => 24, 'authorized_badges' => 4,
+            'stand_number' => 'A12', 'stand_type' => 'equipe', 'area_sqm' => 24, 'authorized_badges' => 4,
             'country_code' => 'MA',
         ])->assertRedirect();
 

@@ -422,6 +422,10 @@ class CommercialExhibitorController extends Controller
                 'required', 'string', 'max:50',
             ],
 
+            'stand_type' => [
+                'required', Rule::in(['nu', 'equipe']),
+            ],
+
             'area_sqm' => [
                 'required', 'numeric', 'gt:0', 'max:999999.99',
             ],
@@ -439,9 +443,7 @@ class CommercialExhibitorController extends Controller
             ],
         ];
 
-        if (! $creating) {
-            $rules['is_sponsor'] = ['sometimes', 'boolean'];
-        }
+        $rules['is_sponsor'] = ['sometimes', 'boolean'];
 
         return $request->validate($rules);
     }

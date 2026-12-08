@@ -59,6 +59,7 @@
                     @endforelse
                 </article>
 
+                @if ($exhibitor->canAccessStandEquipmentModules())
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                     <div class="mb-4 flex items-center gap-3">
                         <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><x-admin.icon name="box"/></span>
@@ -98,6 +99,7 @@
                         <p class="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">Aucune demande d’équipement validée ne peut actuellement faire l’objet d’une demande de devis.</p>
                     @endforelse
                 </article>
+                @endif
             </section>
         </form>
 

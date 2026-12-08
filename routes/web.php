@@ -645,15 +645,17 @@ Route::middleware(['auth', 'role:exposant'])->group(function (): void {
     Route::get('/exposant/plan-salon/visualiser', [SalonPlanController::class, 'preview'])->name('exhibitor.salon-plan.preview');
     Route::get('/exposant/plan-salon/telecharger', [SalonPlanController::class, 'download'])->name('exhibitor.salon-plan.download');
     Route::resource('/exposant/badges', ExhibitorBadgeController::class)->except(['show'])->names('exhibitor.badges');
-    Route::get(
-    '/exposant/options-du-stand',
-    [ExhibitorStandOptionsController::class, 'index']
-    )->name('exhibitor.stand-options.index');
+    Route::middleware('equipped.stand')->group(function (): void {
+        Route::get(
+            '/exposant/options-du-stand',
+            [ExhibitorStandOptionsController::class, 'index']
+        )->name('exhibitor.stand-options.index');
 
-    Route::post(
-    '/exposant/options-du-stand',
-    [ExhibitorStandOptionsController::class, 'store']
-    )->name('exhibitor.stand-options.store');
+        Route::post(
+            '/exposant/options-du-stand',
+            [ExhibitorStandOptionsController::class, 'store']
+        )->name('exhibitor.stand-options.store');
+    });
 
 
     Route::get(

@@ -47,6 +47,12 @@
     ];
 @endphp
 
+@if ($equipmentReadOnly ?? false)
+    <div role="status" class="mb-5 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900">
+        Votre stand est un stand nu. Les demandes d’équipements existantes restent consultables en lecture seule.
+    </div>
+@endif
+
 <div class="space-y-6">
 
     <!-- BREADCRUMB -->
@@ -176,10 +182,12 @@
                         </p>
                     </div>
 
-                    <a href="{{ route('exhibitor.stand-options.index') }}"
-                       class="rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700">
-                        + Nouvelle demande
-                    </a>
+                    @unless ($equipmentReadOnly ?? false)
+                        <a href="{{ route('exhibitor.stand-options.index') }}"
+                           class="rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700">
+                            + Nouvelle demande
+                        </a>
+                    @endunless
                 </div>
 
                 <!-- FILTERS -->
@@ -542,10 +550,12 @@
                         </div>
                     @endif
 
-                    <a href="{{ route('exhibitor.stand-options.index') }}"
-                       class="block rounded-xl border border-blue-200 px-5 py-3 text-center text-sm font-bold text-blue-700 hover:bg-blue-50">
-                        Consulter les options du stand
-                    </a>
+                    @unless ($equipmentReadOnly ?? false)
+                        <a href="{{ route('exhibitor.stand-options.index') }}"
+                           class="block rounded-xl border border-blue-200 px-5 py-3 text-center text-sm font-bold text-blue-700 hover:bg-blue-50">
+                            Consulter les options du stand
+                        </a>
+                    @endunless
 
                 </div>
 

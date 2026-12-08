@@ -304,6 +304,7 @@ class SponsorshipModuleTest extends TestCase
             'phone' => $exhibitor->phone,
             'country_code' => 'FR',
             'stand_number' => $exhibitor->stand_number,
+            'stand_type' => 'equipe',
             'area_sqm' => '12',
             'authorized_badges' => '2',
         ];
@@ -359,7 +360,7 @@ class SponsorshipModuleTest extends TestCase
         $exhibitor = $this->exhibitor('Already Sponsor', commercial: $commercial);
         $exhibitor->forceFill(['is_sponsor' => true])->save();
         $historicalRequest = $this->pendingRequest($exhibitor);
-        $banner = asset('assets/images/Banner Refrigaire Sponsoring.png');
+        $banner = asset('assets/images/Banner Refrigaire Sponsoring.jpeg');
 
         $this->actingAs($exhibitor->user)
             ->get(route('exposant.index'))
@@ -394,7 +395,7 @@ class SponsorshipModuleTest extends TestCase
     public function test_shared_sponsorship_banner_appears_in_dashboard_and_exhibitor_pages(): void
     {
         $exhibitor = $this->exhibitor('Salon HVAC');
-        $banner = asset('assets/images/Banner Refrigaire Sponsoring.png');
+        $banner = asset('assets/images/Banner Refrigaire Sponsoring.jpeg');
 
         $this->actingAs($exhibitor->user)
             ->get(route('exposant.index'))

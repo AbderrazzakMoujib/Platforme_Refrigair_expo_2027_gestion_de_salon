@@ -168,7 +168,7 @@
 
             <div class="overflow-x-auto">
 
-                <table class="w-full min-w-[950px] text-left text-sm">
+                <table class="w-full min-w-[1050px] text-left text-sm">
 
                     <thead class="bg-slate-50 text-xs font-semibold text-slate-600">
 
@@ -176,6 +176,7 @@
                             <th scope="col" class="px-5 py-4">Entreprise</th>
                             <th scope="col" class="px-4 py-4">Responsable</th>
                             <th scope="col" class="px-4 py-4">Stand</th>
+                            <th scope="col" class="px-4 py-4">Type de stand</th>
                             <th scope="col" class="px-4 py-4">Surface</th>
                             <th scope="col" class="px-4 py-4">Badges</th>
                             <th scope="col" class="px-4 py-4">Statut d'accès</th>
@@ -273,6 +274,14 @@
 
                                 </td>
 
+                                <td class="px-4 py-4">
+                                    @if ($exhibitor->stand_type === 'nu')
+                                        <span class="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">Stand Nu</span>
+                                    @else
+                                        <span class="whitespace-nowrap rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">Stand Équipé</span>
+                                    @endif
+                                </td>
+
                                 <td class="whitespace-nowrap px-4 py-4">
                                     {{ $exhibitor->area_sqm }} m²
                                 </td>
@@ -323,7 +332,7 @@
                         @empty
 
                             <tr>
-                                <td colspan="7" class="p-10">
+                                <td colspan="8" class="p-10">
 
                                     <x-admin.empty-state
                                         title="Aucun exposant trouvé"

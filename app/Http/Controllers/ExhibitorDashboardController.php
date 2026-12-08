@@ -100,6 +100,7 @@ class ExhibitorDashboardController extends Controller
             |--------------------------------------------------------------------------
             */
 
+            if ($exhibitor->canAccessStandEquipmentModules()) {
             $baseRequests = EquipmentRequest::query()
                 ->where('exhibitor_id', $exhibitor->id);
 
@@ -129,6 +130,7 @@ class ExhibitorDashboardController extends Controller
                     'date' => $equipmentRequest->created_at,
                     'url' => route('exhibitor.requests.index'),
                 ]);
+            }
             }
 
             /*

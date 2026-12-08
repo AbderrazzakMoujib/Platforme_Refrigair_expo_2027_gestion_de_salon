@@ -34,7 +34,18 @@ class LiveNotificationController extends Controller
 
         // Les cinq dernières notifications
         // appartenant uniquement à l'utilisateur connecté.
-        $notifications = $user->notifications()
+        $hideEquipmentNotifications = $user->role === UserRole::Exposant
+            && ! $user->exhibitorProfile()->first()?->canAccessStandEquipmentModules();
+
+        $notificationQuery = $user->notifications();
+        $unreadQuery = $user->unreadNotifications();
+
+        if ($hideEquipmentNotifications) {
+            $this->excludeEquipmentNotifications($notificationQuery);
+            $this->excludeEquipmentNotifications($unreadQuery);
+        }
+
+        $notifications = $notificationQuery
             ->latest()
             ->limit(5)
             ->get()
@@ -134,9 +145,7 @@ class LiveNotificationController extends Controller
             ->values();
 
         return response()->json([
-            'unread_count' => $user
-                ->unreadNotifications()
-                ->count(),
+            'unread_count' => $unreadQuery->count(),
 
             'notifications' => $notifications,
 
@@ -147,5 +156,13 @@ class LiveNotificationController extends Controller
             'Cache-Control',
             'private, no-store'
         );
+    }
+
+    private function excludeEquipmentNotifications($query): void
+    {
+        $query->where(function ($query): void {
+            $query->whereNull('data->type')
+                ->orWhere('data->type', '!=', 'equipment_request');
+        });
     }
 }

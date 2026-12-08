@@ -32,10 +32,13 @@ class OrderPolicy
 
     public function requestQuoteForEquipment(User $user, EquipmentRequest $request): bool
     {
+        $exhibitor = $user->exhibitorProfile()->first();
+
         return $user->is_active
             && $user->role === UserRole::Exposant
-            && $request->status === 'approved'
-            && $user->exhibitorProfile()->whereKey($request->exhibitor_id)->exists();
+            && $exhibitor?->canAccessStandEquipmentModules()
+            && $exhibitor->id === $request->exhibitor_id
+            && $request->status === 'approved';
     }
 
     public function manage(User $user, Order $order): bool

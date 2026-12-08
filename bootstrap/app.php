@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active.account' => \App\Http\Middleware\EnsureActiveAccount::class,
             'role' => EnsureUserHasRole::class,
+            'equipped.stand' => \App\Http\Middleware\EnsureEquippedStand::class,
             'auth.badge-api' => \App\Http\Middleware\AuthenticateBadgeApiClient::class,
         ]);
 

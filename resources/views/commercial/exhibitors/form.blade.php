@@ -6,6 +6,7 @@
     @php
         $isEdit = (bool) $formMethod;
         $sponsorChecked = (bool) old('is_sponsor', $exhibitor->is_sponsor);
+        $standType = old('stand_type', $exhibitor->stand_type ?: 'equipe');
 
         $cancelUrl = $isEdit
             ? route('commercial.exhibitors.show', $exhibitor)
@@ -345,31 +346,59 @@
                     @error('country_code') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
                 </section>
 
-                @if ($isEdit)
-                    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="sponsorship-status-title">
-                        <div class="flex items-start gap-3">
-                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#2563EB]">
-                                <x-admin.icon name="badge" class="size-5" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <h2 id="sponsorship-status-title" class="font-bold text-[#0F2347]">Statut Sponsoring</h2>
-                                <label for="is_sponsor" class="mt-4 flex cursor-pointer items-start gap-3 text-sm font-semibold text-slate-700">
-                                    <input type="hidden" name="is_sponsor" value="0">
-                                    <input id="is_sponsor" type="checkbox" name="is_sponsor" value="1" @checked($sponsorChecked) class="mt-0.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
-                                    <span>Cet exposant est déjà sponsor du salon</span>
-                                </label>
-                                <p id="sponsorship-status-hint" aria-live="polite" class="mt-2 text-xs leading-relaxed text-slate-500">
-                                    {{ $sponsorChecked
-                                        ? 'La bannière et le formulaire Sponsoring seront masqués pour cet exposant.'
-                                        : 'L’exposant peut voir la bannière et envoyer une demande.' }}
-                                </p>
-                                @error('is_sponsor')
-                                    <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
-                                @enderror
-                            </div>
+                <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="sponsorship-status-title">
+                    <div class="flex items-start gap-3">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#2563EB]">
+                            <x-admin.icon name="badge" class="size-5" />
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <h2 id="sponsorship-status-title" class="font-bold text-[#0F2347]">Statut Sponsoring</h2>
+                            <label for="is_sponsor" class="mt-4 flex cursor-pointer items-start gap-3 text-sm font-semibold text-slate-700">
+                                <input type="hidden" name="is_sponsor" value="0">
+                                <input id="is_sponsor" type="checkbox" name="is_sponsor" value="1" @checked($sponsorChecked) class="mt-0.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                <span>Cet exposant est déjà sponsor du salon</span>
+                            </label>
+                            <p id="sponsorship-status-hint" aria-live="polite" class="mt-2 text-xs leading-relaxed text-slate-500">
+                                {{ $sponsorChecked
+                                    ? 'La bannière et le formulaire Sponsoring seront masqués pour cet exposant.'
+                                    : 'L’exposant peut voir la bannière et envoyer une demande.' }}
+                            </p>
+                            @error('is_sponsor')
+                                <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                         </div>
-                    </section>
-                @endif
+                    </div>
+                </section>
+
+                {{-- STAND TYPE --}}
+                <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="stand-type-title">
+                    <div class="mb-4">
+                        <h2 id="stand-type-title" class="font-bold text-[#0F2347]">Type de stand <span class="text-red-500">*</span></h2>
+                        <p class="mt-1 text-xs text-slate-500">Choisissez la formule prévue pour cet exposant.</p>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <label for="stand_type_nu" class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition {{ $standType === 'nu' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200' }}">
+                            <input id="stand_type_nu" type="radio" name="stand_type" value="nu" required @checked($standType === 'nu') class="mt-1 border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                            <span>
+                                <span class="block text-sm font-bold text-[#0F2347]">Stand Nu — Espace uniquement</span>
+                                <span class="mt-1 block text-xs leading-relaxed text-slate-600">L’exposant aménage lui-même son espace. Les options et équipements ne sont pas accessibles.</span>
+                            </span>
+                        </label>
+
+                        <label for="stand_type_equipe" class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition {{ $standType === 'equipe' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200' }}">
+                            <input id="stand_type_equipe" type="radio" name="stand_type" value="equipe" required @checked($standType === 'equipe') class="mt-1 border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                            <span>
+                                <span class="block text-sm font-bold text-[#0F2347]">Stand Équipé</span>
+                                <span class="mt-1 block text-xs leading-relaxed text-slate-600">Stand modulaire comprenant une table et deux chaises, avec accès aux options et équipements.</span>
+                            </span>
+                        </label>
+                    </div>
+
+                    @error('stand_type')
+                        <p class="mt-3 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </section>
 
                 {{-- STAND INFORMATION --}}
 
