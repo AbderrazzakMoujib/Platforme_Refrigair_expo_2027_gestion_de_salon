@@ -1,7 +1,12 @@
 <x-layouts.guest title="Activation de votre compte | REFRIGAIR EXPO 2027">
     @if ($state === 'valid')
         <h1 class="mt-6 text-2xl font-bold text-[#0F2347]">Activez votre espace {{ $roleLabel }}</h1>
-        <p class="mt-2 text-sm leading-6 text-slate-600">Bonjour {{ $name }}, définissez votre mot de passe pour activer le compte {{ $email }}. Ce lien personnel est à usage unique et expire dans 48 heures.</p>
+        <p class="mt-2 text-sm leading-6 text-slate-600">Bonjour {{ $name }}, Définissez votre mot de passe pour activer le compte {{ $email }}.</p>
+        @if ($isNonExpiringInvitation)
+            <p class="mt-2 text-sm leading-6 text-slate-600">Ce lien est à usage unique et reste valide jusqu'à l'activation du compte ou sa révocation.</p>
+        @else
+            <p class="mt-2 text-sm leading-6 text-slate-600">Ce lien personnel est à usage unique et expire dans 48 heures.</p>
+        @endif
 
         @if ($errors->any())
             <div role="alert" class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">

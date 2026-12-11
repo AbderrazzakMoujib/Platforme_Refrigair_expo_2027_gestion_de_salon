@@ -41,6 +41,15 @@ class CommercialInvitation extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function isExpired(): bool
+    {
+        // Exposant and Finance invitations remain valid until activation or explicit revocation.
+        // Other invitation roles keep their existing 48-hour lifetime; a missing
+        // expiry for those roles fails closed.
+        return ! in_array($this->role, ['exposant', 'finance'], true)
+            && ($this->expires_at === null || $this->expires_at->lessThanOrEqualTo(now()));
+    }
+
     public static function statusFor(User $user): string
     {
         if (! $user->is_active) {
@@ -67,7 +76,7 @@ class CommercialInvitation extends Model
             return 'Invitation révoquée';
         }
 
-        if ($invitation->expires_at->isPast()) {
+        if ($invitation->isExpired()) {
             return 'Invitation expirée';
         }
 

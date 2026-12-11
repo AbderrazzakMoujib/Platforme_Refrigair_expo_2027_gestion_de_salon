@@ -19,6 +19,7 @@ class CommercialInvitationController extends Controller
         'responsable_conferences',
         'responsable_technique',
         'exposant',
+        'finance',
     ];
 
     public function show(string $token): View
@@ -34,6 +35,8 @@ class CommercialInvitationController extends Controller
             'roleLabel' => $state === 'valid'
                 ? $this->roleLabel($invitation->role)
                 : null,
+            'isNonExpiringInvitation' => $state === 'valid'
+                && in_array($invitation->role, [UserRole::Exposant->value, UserRole::Finance->value], true),
         ]);
     }
 
@@ -78,7 +81,7 @@ class CommercialInvitationController extends Controller
                 return 'revoked';
             }
 
-            if ($invitation->expires_at->lessThanOrEqualTo(now())) {
+            if ($invitation->isExpired()) {
                 return 'expired';
             }
 
@@ -145,7 +148,7 @@ class CommercialInvitationController extends Controller
             return 'revoked';
         }
 
-        if ($invitation->expires_at->lessThanOrEqualTo(now())) {
+        if ($invitation->isExpired()) {
             return 'expired';
         }
 
@@ -169,6 +172,7 @@ class CommercialInvitationController extends Controller
             UserRole::Commercial->value => 'Commercial',
             UserRole::ResponsableConferences->value => 'Responsable Conférences',
             UserRole::ResponsableTechnique->value => 'Responsable Technique',
+            UserRole::Finance->value => 'Finance',
             default => 'Exposant',
         };
     }

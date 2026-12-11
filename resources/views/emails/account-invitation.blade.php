@@ -3,12 +3,14 @@
         'commercial' => 'Commercial',
         'responsable_conferences' => 'Responsable Conférences',
         'responsable_technique' => 'Responsable Technique',
+        'finance' => 'Finance',
         default => 'Exposant',
     };
     $buttonLabel = match ($role) {
         'commercial' => 'Activer mon compte Commercial',
         'responsable_conferences' => 'Activer mon espace',
         'responsable_technique' => 'Activer mon espace Responsable Technique',
+        'finance' => 'Activer mon espace Finance',
         default => 'Activer mon espace exposant',
     };
     $logoUrl = rtrim((string) config('app.url'), '/').'/assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-logo-8.png';
@@ -47,6 +49,9 @@
                 @elseif ($role === 'responsable_technique')
                     <h1 style="margin:0 0 16px;color:#0F2347;font-size:24px;line-height:1.3;">Activez votre espace Responsable Technique</h1>
                     <p style="margin:0 0 18px;font-size:15px;line-height:1.7;">Votre espace en lecture seule vous permet de consulter le catalogue des équipements, l’activité des Commerciaux et des Exposants, ainsi que le planning Conférences &amp; Lounge, les demandes et les réservations.</p>
+                @elseif ($role === 'finance')
+                    <h1 style="margin:0 0 16px;color:#0F2347;font-size:24px;line-height:1.3;">Activez votre espace Finance</h1>
+                    <p style="margin:0 0 18px;font-size:15px;line-height:1.7;">Votre espace Finance vous permet de suivre les demandes de devis des exposants, d’examiner leur dossier et de gérer l’envoi des documents associés.</p>
                 @else
                     <h1 style="margin:0 0 16px;color:#0F2347;font-size:24px;line-height:1.3;">Activez votre espace Responsable Conférences</h1>
                     <p style="margin:0 0 18px;font-size:15px;line-height:1.7;">Votre accès à la plateforme REFRIGAIR EXPO 2027 a été créé. Vous pourrez consulter le planning, traiter les demandes de réservation, suivre les créneaux confirmés, consulter les supports, valider leur contenu ou demander une révision, et échanger avec les exposants depuis l'espace Responsable Conférences.</p>
@@ -61,7 +66,11 @@
                 <p style="margin:24px 0 28px;text-align:center;">
                     <a href="{{ $activationUrl }}" style="display:inline-block;padding:14px 22px;border-radius:8px;background:#2563EB;color:#ffffff;text-decoration:none;font-size:15px;font-weight:bold;">{{ $buttonLabel }}</a>
                 </p>
-                <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#475569;">Ce lien personnel expire dans 48 heures et ne peut être utilisé qu'une seule fois. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :</p>
+@if (in_array($role, ['exposant', 'finance'], true))
+                    <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#475569;">Ce lien reste valide jusqu'à l'activation du compte ou sa révocation. Il ne peut être utilisé qu'une seule fois. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :</p>
+                @else
+                    <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#475569;">Ce lien personnel expire dans 48 heures et ne peut être utilisé qu'une seule fois. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :</p>
+                @endif
                 <p style="margin:0 0 24px;font-size:12px;line-height:1.6;word-break:break-all;"><a href="{{ $activationUrl }}" style="color:#2563EB;">{{ $activationUrl }}</a></p>
                 <p style="margin:0 0 8px;font-size:14px;line-height:1.6;">Nous restons à votre disposition pour vous accompagner dans la préparation de votre participation.</p>
                 <p style="margin:0 0 20px;font-size:14px;line-height:1.6;">Cordialement,<br><strong>L'équipe REFRIGAIR EXPO 2027</strong></p>

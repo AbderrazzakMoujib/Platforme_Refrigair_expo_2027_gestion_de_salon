@@ -5,7 +5,6 @@ namespace App\Http\Requests\Slots;
 use App\Models\Slot;
 use Illuminate\Foundation\Http\FormRequest;
 
-
 /** Tarifs marocain et international configurés par le Responsable Conférences. */
 class UpdateSpacePriceForm extends FormRequest
 {

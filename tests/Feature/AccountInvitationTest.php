@@ -43,7 +43,7 @@ class AccountInvitationTest extends TestCase
             $this->assertNotNull($user->email_verified_at);
             $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
             $this->assertGuest();
-            $this->get(route('account-activation.show', $issued['token']))->assertSee('déjà utilisé');
+            $this->get(route('account-activation.show', $issued['token']))->assertOk();
         }
     }
 
@@ -69,20 +69,217 @@ class AccountInvitationTest extends TestCase
         $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
     }
 
-    public function test_expired_and_revoked_invitations_cannot_activate(): void
+    public function test_exhibitor_invitation_remains_valid_after_48_hours(): void
     {
         $user = User::factory()->create(['role' => UserRole::Exposant, 'password' => null]);
         $issued = app(AccountInvitationService::class)->issueFor($user);
-        $issued['invitation']->update(['delivery_status' => CommercialInvitation::STATUS_SENT, 'sent_at' => now(), 'expires_at' => now()->subMinute()]);
+        Mail::fake();
+        $this->assertNull($issued['invitation']->expires_at);
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+        $this->travel(49)->hours();
+
+        $this->get(route('account-activation.show', $issued['token']))
+            ->assertOk()
+            ->assertSee('reste valide jusqu');
 
         $this->post(route('account-activation.accept', $issued['token']), [
             'password' => 'NewSecurePassword123!',
             'password_confirmation' => 'NewSecurePassword123!',
-        ])->assertRedirect(route('account-activation.show', $issued['token']));
+        ])->assertRedirect(route('login'));
+
+        $this->assertNotNull($user->fresh()->password);
+        $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
+        $this->get(route('account-activation.show', $issued['token']))->assertOk();
+    }
+
+    public function test_used_invitation_cannot_be_submitted_a_second_time(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Exposant, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        Mail::fake();
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('login'));
+        $passwordHash = $user->fresh()->password;
+
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'AnotherSecurePassword123!',
+            'password_confirmation' => 'AnotherSecurePassword123!',
+        ])->assertRedirect(route('account-activation.show', $issued['token']))
+            ->assertSessionHas('activation_state', 'used');
+
+        $this->assertSame($passwordHash, $user->fresh()->password);
+    }
+
+    public function test_exhibitor_invitation_remains_valid_after_multiple_days(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Exposant, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        Mail::fake();
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+        $this->travel(8)->days();
+
+        $this->get(route('account-activation.show', $issued['token']))->assertOk();
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('login'));
+
+        $this->assertNotNull($user->fresh()->password);
+    }
+
+    public function test_finance_invitation_remains_valid_after_multiple_days_and_activates_once(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Finance, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        Mail::fake();
+
+        $this->assertNull($issued['invitation']->expires_at);
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+        Mail::assertSent(CommercialInvitationMail::class, function (CommercialInvitationMail $mail): bool {
+            $this->assertSame(UserRole::Finance->value, $mail->role);
+            $this->assertStringNotContainsString('48 heures', $mail->render());
+            $text = view('emails.account-invitation-text', [
+                'user' => $mail->user,
+                'role' => $mail->role,
+                'activationUrl' => $mail->activationUrl,
+            ])->render();
+            $this->assertStringNotContainsString('48 heures', $text);
+
+            return true;
+        });
+        $issued['invitation']->update(['expires_at' => now()->subDays(9)]);
+        $this->assertFalse($issued['invitation']->fresh()->isExpired());
+        $this->travel(8)->days();
+
+        $this->get(route('account-activation.show', $issued['token']))
+            ->assertOk()
+            ->assertSee('Finance')
+            ->assertSee('reste valide jusqu');
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'FinanceSecurePassword123!',
+            'password_confirmation' => 'FinanceSecurePassword123!',
+        ])->assertRedirect(route('login'));
+
+        $this->assertNotNull($user->fresh()->password);
+        $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
+    }
+
+    public function test_finance_resend_revokes_previous_link(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Finance, 'password' => null]);
+        $service = app(AccountInvitationService::class);
+        $first = $service->issueFor($user);
+        Mail::fake();
+        $this->assertTrue($service->deliver($first['invitation'], $first['token']));
+
+        $this->travel(2)->minutes();
+        $next = $service->prepareResend($user);
+        $this->assertArrayHasKey('invitation', $next);
+        $this->assertSame(CommercialInvitation::STATUS_REVOKED, $first['invitation']->fresh()->delivery_status);
+        $this->assertTrue($service->deliver($next['invitation'], $next['token']));
+
+        $this->post(route('account-activation.accept', $first['token']), [
+            'password' => 'FinanceSecurePassword123!',
+            'password_confirmation' => 'FinanceSecurePassword123!',
+        ])->assertRedirect(route('account-activation.show', $first['token']))
+            ->assertSessionHas('activation_state', 'revoked');
+    }
+
+    public function test_legacy_expired_exhibitor_invitation_remains_valid_but_revocation_is_final(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Exposant, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        Mail::fake();
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+        $issued['invitation']->update(['expires_at' => now()->subDays(10)]);
+
+        $this->get(route('account-activation.show', $issued['token']))->assertOk();
+        $this->assertFalse($issued['invitation']->fresh()->isExpired());
+
+        $issued['invitation']->update(['delivery_status' => CommercialInvitation::STATUS_REVOKED]);
+        $this->get(route('account-activation.show', $issued['token']))->assertOk();
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('account-activation.show', $issued['token']))
+            ->assertSessionHas('activation_state', 'revoked');
+        $this->assertNull($user->fresh()->password);
+    }
+
+    public function test_legacy_expired_exhibitor_invitation_can_still_be_activated(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Exposant, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        Mail::fake();
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+        $issued['invitation']->update(['expires_at' => now()->subDays(30)]);
+
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('login'));
+
+        $this->assertNotNull($user->fresh()->password);
+        $this->assertNotNull($issued['invitation']->fresh()->accepted_at);
+    }
+
+    public function test_non_exhibitor_invitation_still_expires_and_invalid_token_is_rejected(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Commercial, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        Mail::fake();
+        $this->assertTrue(app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']));
+        $this->travel(49)->hours();
+
+        $this->get(route('account-activation.show', $issued['token']))->assertOk();
+        $this->post(route('account-activation.accept', $issued['token']), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('account-activation.show', $issued['token']))
+            ->assertSessionHas('activation_state', 'expired');
         $this->assertNull($user->fresh()->password);
 
-        $issued['invitation']->update(['expires_at' => now()->addHour(), 'delivery_status' => CommercialInvitation::STATUS_REVOKED]);
-        $this->get(route('account-activation.show', $issued['token']))->assertSee('révoquée');
+        $badToken = str_repeat('x', 64);
+        $this->get(route('account-activation.show', $badToken))->assertSee('Lien invalide');
+        $this->post(route('account-activation.accept', $badToken), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('account-activation.show', $badToken))
+            ->assertSessionHas('activation_state', 'invalid');
+    }
+
+    public function test_exhibitor_invitation_email_does_not_mention_a_fixed_expiry(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['role' => UserRole::Exposant, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']);
+
+        Mail::assertSent(CommercialInvitationMail::class, function (CommercialInvitationMail $mail): bool {
+            $content = $mail->render();
+            $this->assertStringContainsString('reste valide jusqu', $content);
+            $this->assertStringNotContainsString('48 heures', $content);
+
+            return true;
+        });
+    }
+
+    public function test_other_invitation_email_keeps_its_48_hour_expiry_notice(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['role' => UserRole::Commercial, 'password' => null]);
+        $issued = app(AccountInvitationService::class)->issueFor($user);
+        app(AccountInvitationService::class)->deliver($issued['invitation'], $issued['token']);
+
+        Mail::assertSent(CommercialInvitationMail::class, function (CommercialInvitationMail $mail): bool {
+            $this->assertStringContainsString('48 heures', $mail->render());
+
+            return true;
+        });
     }
 
     public function test_activation_does_not_allow_admin_role_and_admin_is_unique(): void
@@ -162,7 +359,12 @@ class AccountInvitationTest extends TestCase
         $this->assertSame(CommercialInvitation::STATUS_REVOKED, $first['invitation']->fresh()->delivery_status);
         $service->deliver($next['invitation'], $next['token']);
 
-        $this->get(route('account-activation.show', $first['token']))->assertSee('révoquée');
+        $this->post(route('account-activation.accept', $first['token']), [
+            'password' => 'NewSecurePassword123!',
+            'password_confirmation' => 'NewSecurePassword123!',
+        ])->assertRedirect(route('account-activation.show', $first['token']))
+            ->assertSessionHas('activation_state', 'revoked');
+
         $this->get(route('account-activation.show', $next['token']))->assertOk();
     }
 }

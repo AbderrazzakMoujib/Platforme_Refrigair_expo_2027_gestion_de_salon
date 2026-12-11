@@ -350,19 +350,34 @@ class OrderWorkflowTest extends TestCase
     }
     public function test_only_admin_can_manage_finance_accounts_and_finance_cannot_access_other_role_spaces(): void
     {
+        Mail::fake();
         $admin = User::factory()->create(['role' => 'admin']);
         $finance = User::factory()->create(['role' => 'finance']);
         $this->actingAs($admin)->get(route('admin.finance.index'))->assertOk()->assertSee('Finance');
         $this->actingAs($admin)->get(route('admin.finance.create'))->assertOk();
         $this->actingAs($admin)->post(route('admin.finance.store'), [
             'name' => 'Finance Test', 'email' => 'finance.created@example.test',
-            'password' => 'FinancePass123', 'password_confirmation' => 'FinancePass123',
         ])->assertRedirect(route('admin.finance.index'));
         $created = User::query()->where('email', 'finance.created@example.test')->firstOrFail();
         $this->assertSame('finance', $created->role->value);
-        $this->assertNotSame('FinancePass123', $created->password);
+        $this->assertNull($created->password);
+        $invitation = $created->invitations()->latest('id')->firstOrFail();
+        $this->assertNull($invitation->expires_at);
+        $this->assertSame('sent', $invitation->delivery_status);
+        Mail::assertSent(\App\Mail\CommercialInvitationMail::class, fn ($mail): bool => $mail->role === 'finance');
+
+        $this->travel(2)->minutes();
+        $this->actingAs($admin)->post(route('admin.finance.invitation', $created))->assertRedirect();
+        $this->assertSame('revoked', $invitation->fresh()->delivery_status);
+        $replacement = $created->invitations()->latest('id')->firstOrFail();
+        $this->assertNull($replacement->expires_at);
+        $this->assertSame('sent', $replacement->delivery_status);
+
+        $this->actingAs($admin)->patch(route('admin.finance.access', $created))->assertRedirect();
+        $this->assertSame('revoked', $replacement->fresh()->delivery_status);
 
         $this->actingAs($finance)->get(route('admin.finance.index'))->assertForbidden();
+        $this->actingAs($finance)->post(route('admin.finance.invitation', $created))->assertForbidden();
         $this->actingAs($finance)->get(route('admin.index'))->assertForbidden();
         $this->actingAs($finance)->get(route('commercial.index'))->assertForbidden();
         $this->actingAs($finance)->get(route('exhibitor.quotes.index'))->assertForbidden();

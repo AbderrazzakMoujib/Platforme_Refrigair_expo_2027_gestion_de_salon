@@ -80,6 +80,7 @@ Route::middleware(['auth', 'role:admin,responsable_technique'])->prefix('admin')
     Route::get('/finance-comptes/{financeUser}/edit', [FinanceManagerController::class, 'edit'])->whereNumber('financeUser')->name('finance.edit');
     Route::put('/finance-comptes/{financeUser}', [FinanceManagerController::class, 'update'])->whereNumber('financeUser')->name('finance.update');
     Route::patch('/finance-comptes/{financeUser}/access', [FinanceManagerController::class, 'toggleAccess'])->whereNumber('financeUser')->name('finance.access');
+    Route::post('/finance-comptes/{financeUser}/invitation', [FinanceManagerController::class, 'resendInvitation'])->whereNumber('financeUser')->name('finance.invitation');
     Route::get('/devis', [AdminOrderController::class, 'index'])->name('quotes.index');
     Route::get('/devis/{quote}', [AdminOrderController::class, 'show'])->whereNumber('quote')->name('quotes.show');
     Route::post('/devis/{quote}/approuver', [AdminOrderController::class, 'approve'])->whereNumber('quote')->name('quotes.approve');

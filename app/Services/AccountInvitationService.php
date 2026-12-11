@@ -18,6 +18,7 @@ class AccountInvitationService
         UserRole::ResponsableConferences->value,
         UserRole::ResponsableTechnique->value,
         UserRole::Exposant->value,
+        UserRole::Finance->value,
     ];
 
     /** @return array{invitation: CommercialInvitation, token: string} */
@@ -32,7 +33,9 @@ class AccountInvitationService
         $invitation = $user->invitations()->create([
             'role' => $role,
             'token_hash' => hash('sha256', $token),
-            'expires_at' => now()->addHours(48),
+            'expires_at' => in_array($role, [UserRole::Exposant->value, UserRole::Finance->value], true)
+                ? null
+                : now()->addHours(48),
             'sent_at' => null,
             'accepted_at' => null,
             'delivery_status' => CommercialInvitation::STATUS_PENDING,
