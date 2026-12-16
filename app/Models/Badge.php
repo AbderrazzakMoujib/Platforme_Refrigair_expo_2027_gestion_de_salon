@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class Badge extends Model
@@ -66,4 +67,9 @@ class Badge extends Model
     {
         return $this->status === 'active' && ! $this->trashed();
     }
+
+    public function checkIn(): HasOne
+   {
+    return $this->hasOne(BadgeCheckIn::class);
+   }
 }
