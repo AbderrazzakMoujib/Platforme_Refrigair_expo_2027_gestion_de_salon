@@ -1,6 +1,13 @@
 
 <x-admin.layout :admin="$admin" :admin-initials="$adminInitials">
 
+    @if (session('status'))
+        <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{{ session('status') }}</div>
+    @endif
+    @if (session('warning'))
+        <div role="alert" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{{ session('warning') }}</div>
+    @endif
+
     <a
         href="{{ route('admin.exposants.index') }}"
         class="text-sm font-semibold text-blue-600 hover:underline"
@@ -152,6 +159,12 @@
                             <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
                                 Compte non créé
                             </span>
+                        @elseif ($exhibitor->user->password === null && $exhibitor->user->is_active)
+                            <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Compte non activé</span>
+                            <p class="mt-2 text-xs text-slate-500">{{ \App\Models\CommercialInvitation::statusFor($exhibitor->user) }}</p>
+                            @if ($exhibitor->user->latestSentInvitation?->sent_at)
+                                <p class="mt-2 text-xs text-slate-500">Dernier envoi : {{ $exhibitor->user->latestSentInvitation->sent_at->format('d/m/Y H:i') }}</p>
+                            @endif
                         @elseif ($exhibitor->user->is_active)
                             <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                                 Compte actif
@@ -175,6 +188,13 @@
                     </dd>
                 </div>
             </dl>
+
+            @if ($exhibitor->user && $exhibitor->user->getRawOriginal('role') === 'exposant' && $exhibitor->user->is_active && $exhibitor->user->password === null)
+                <form method="POST" action="{{ route('admin.exposants.invitation', $exhibitor) }}" class="mt-5">
+                    @csrf
+                    <button type="submit" class="rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">Renvoyer l’invitation</button>
+                </form>
+            @endif
 
             @if ($exhibitor->commercial)
                 <a

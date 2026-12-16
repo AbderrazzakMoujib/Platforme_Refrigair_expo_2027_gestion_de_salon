@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Badge;
 use App\Models\Exhibitor;
 use App\Models\User;
+use App\Services\AccountInvitationService;
 use App\Support\ExhibitorPricing;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -50,7 +52,9 @@ class ExhibitorController extends Controller
         $query = Exhibitor::query()
             ->with([
                 'commercial:id,name,email,profile_photo',
-                'user:id,is_active',
+                'user:id,name,email,password,role,is_active',
+                'user.latestInvitation',
+                'user.latestSentInvitation',
             ])
             ->withCount('badges');
 
@@ -205,7 +209,9 @@ class ExhibitorController extends Controller
     ): View {
         $exhibitor->load([
             'commercial:id,name,email,phone,profile_photo',
-            'user:id,name,email,is_active',
+            'user:id,name,email,password,role,is_active',
+            'user.latestInvitation',
+            'user.latestSentInvitation',
             'countryChanges.actor:id,name',
         ])->loadCount('badges');
 
@@ -220,6 +226,28 @@ class ExhibitorController extends Controller
             'badges' => $badges,
             'countries' => ExhibitorPricing::countries(),
         ]);
+    }
+
+    public function resendInvitation(Exhibitor $exhibitor, AccountInvitationService $invitations): RedirectResponse
+    {
+        $exhibitor->loadMissing('user');
+        abort_unless($exhibitor->user && $exhibitor->user->getRawOriginal('role') === 'exposant', 404);
+
+        $issued = $invitations->prepareResend($exhibitor->user);
+        if (! isset($issued['invitation'])) {
+            return back()->with('warning', match ($issued['reason'] ?? '') {
+                'activated' => 'Ce compte Exposant est déjà activé.',
+                'disabled' => 'Réactivez le compte avant de renvoyer une invitation.',
+                'recent' => 'Une invitation vient d’être envoyée. Réessayez dans une minute.',
+                default => 'Cette invitation ne peut pas être renvoyée.',
+            });
+        }
+
+        $sent = $invitations->deliver($issued['invitation'], $issued['token']);
+
+        return back()->with($sent ? 'status' : 'warning', $sent
+            ? 'Invitation envoyée à l’Exposant.'
+            : 'Le courriel d’invitation n’a pas pu être envoyé. Vérifiez le service de messagerie puis réessayez.');
     }
 
     public function updateCountry(Request $request, Exhibitor $exhibitor)

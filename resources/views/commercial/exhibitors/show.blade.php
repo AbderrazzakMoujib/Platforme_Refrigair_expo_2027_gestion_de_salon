@@ -315,6 +315,10 @@
 
                         <p class="mt-2 font-bold">{{ $accessStatus }}</p>
 
+                        @if ($exhibitor->user?->password === null && $exhibitor->user?->latestSentInvitation?->sent_at)
+                            <p class="mt-1 text-xs">Dernier envoi : {{ $exhibitor->user->latestSentInvitation->sent_at->format('d/m/Y H:i') }}</p>
+                        @endif
+
                         <p class="mt-2 text-xs leading-relaxed">
 
                             @if (! $hasAccount)

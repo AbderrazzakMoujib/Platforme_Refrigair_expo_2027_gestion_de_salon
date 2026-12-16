@@ -1,6 +1,13 @@
 
 <x-admin.layout :admin="$admin" :admin-initials="$adminInitials">
 
+    @if (session('status'))
+        <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{{ session('status') }}</div>
+    @endif
+    @if (session('warning'))
+        <div role="alert" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{{ session('warning') }}</div>
+    @endif
+
 <div class="space-y-7">
 
     <!-- BREADCRUMB -->
@@ -543,7 +550,18 @@
                                         Sans compte
                                     </span>
 
-                                @elseif ($exhibitor->user->is_active)
+                                        @elseif ($exhibitor->user->password === null && $exhibitor->user->is_active)
+
+                                            <span class="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700">
+                                                <span class="size-2 rounded-full bg-amber-500"></span>
+                                                Compte non activé
+                                            </span>
+                                            <p class="mt-1 text-xs text-slate-500">{{ \App\Models\CommercialInvitation::statusFor($exhibitor->user) }}</p>
+                                            @if ($exhibitor->user->latestSentInvitation?->sent_at)
+                                                <p class="mt-1 text-xs text-slate-500">Dernier envoi : {{ $exhibitor->user->latestSentInvitation->sent_at->format('d/m/Y H:i') }}</p>
+                                            @endif
+
+                                        @elseif ($exhibitor->user->is_active)
 
                                     <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
                                         <span class="size-2 rounded-full bg-emerald-500"></span>
@@ -564,7 +582,14 @@
                             <!-- ACTIONS -->
                             <td class="px-5 py-5">
 
-                                <div class="flex justify-end">
+                                <div class="flex justify-end gap-2">
+
+                                    @if ($exhibitor->user && $exhibitor->user->getRawOriginal('role') === 'exposant' && $exhibitor->user->is_active && $exhibitor->user->password === null)
+                                        <form method="POST" action="{{ route('admin.exposants.invitation', $exhibitor) }}">
+                                            @csrf
+                                            <button type="submit" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">Renvoyer l’invitation</button>
+                                        </form>
+                                    @endif
 
                                     <a href="{{ route('admin.exposants.show', $exhibitor) }}"
                                        title="Voir la fiche"

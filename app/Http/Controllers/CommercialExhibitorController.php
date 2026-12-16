@@ -46,7 +46,7 @@ class CommercialExhibitorController extends Controller
         $status = $request->input('status', '');
 
         $exhibitors = (clone $baseQuery)
-            ->with('user.latestInvitation')
+            ->with(['user.latestInvitation', 'user.latestSentInvitation'])
             ->withCount('badges')
 
             ->when($search !== '', function ($query) use ($search) {
@@ -151,7 +151,7 @@ class CommercialExhibitorController extends Controller
     ): View {
         $exhibitor = $this->ownedBy($request, $exhibitor);
 
-        $exhibitor->load('user.latestInvitation');
+        $exhibitor->load(['user.latestInvitation', 'user.latestSentInvitation']);
         $exhibitor->loadCount('badges');
 
         return view('commercial.exhibitors.show', [

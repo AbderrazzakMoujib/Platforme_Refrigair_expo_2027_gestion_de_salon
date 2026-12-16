@@ -304,14 +304,27 @@
                                 <td class="px-4 py-4">
 
                                     <span class="whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold {{ $statusClass }}">
-                                        {{ $status }}
+                                        {{ $exhibitor->user && $exhibitor->user->is_active && $exhibitor->user->password === null ? 'Compte non activé' : ($status === 'Actif' ? 'Compte activé' : $status) }}
                                     </span>
+                                    @if ($exhibitor->user && $exhibitor->user->is_active && $exhibitor->user->password === null)
+                                        <p class="mt-1 text-xs text-slate-500">{{ \App\Models\CommercialInvitation::statusFor($exhibitor->user) }}</p>
+                                    @endif
+                                    @if ($exhibitor->user?->password === null && $exhibitor->user?->latestSentInvitation?->sent_at)
+                                        <p class="mt-1 text-xs text-slate-500">Dernier envoi : {{ $exhibitor->user->latestSentInvitation->sent_at->format('d/m/Y H:i') }}</p>
+                                    @endif
 
                                 </td>
 
                                 <td class="px-5 py-4">
 
                                     <div class="flex justify-end gap-2">
+
+                                        @if ($exhibitor->user && $exhibitor->user->is_active && $exhibitor->user->password === null)
+                                            <form method="POST" action="{{ route('commercial.exhibitors.invitation', $exhibitor) }}">
+                                                @csrf
+                                                <button type="submit" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">Renvoyer l’invitation</button>
+                                            </form>
+                                        @endif
 
                                         <a href="{{ route('commercial.exhibitors.show', $exhibitor) }}"
                                            class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-50">

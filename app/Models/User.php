@@ -57,6 +57,13 @@ class User extends Authenticatable
         return $this->hasOne(CommercialInvitation::class)->latestOfMany();
     }
 
+    public function latestSentInvitation(): HasOne
+    {
+        return $this->hasOne(CommercialInvitation::class)
+            ->whereNotNull('sent_at')
+            ->latestOfMany('sent_at');
+    }
+
     public function getProfilePhotoUrlAttribute(): ?string
     {
         return $this->profile_photo

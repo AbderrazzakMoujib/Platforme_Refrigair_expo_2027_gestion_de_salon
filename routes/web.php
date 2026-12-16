@@ -131,6 +131,10 @@ Route::middleware(['auth', 'role:admin,responsable_technique'])->prefix('admin')
     Route::get('/exposants/{exhibitor}', [ExhibitorController::class, 'show'])
     ->whereNumber('exhibitor')
     ->name('exposants.show');
+    Route::post('/exposants/{exhibitor}/invitation', [ExhibitorController::class, 'resendInvitation'])
+    ->whereNumber('exhibitor')
+    ->middleware('throttle:6,1')
+    ->name('exposants.invitation');
     Route::patch('/exposants/{exhibitor}/pays', [ExhibitorController::class, 'updateCountry'])
     ->whereNumber('exhibitor')
     ->name('exposants.country.update');
