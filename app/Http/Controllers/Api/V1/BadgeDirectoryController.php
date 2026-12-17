@@ -21,7 +21,7 @@ class BadgeDirectoryController extends Controller
 
         $query = Badge::query()
             ->with([
-                'exhibitor:id,company_name,stand_number',
+                'exhibitor:id,company_name,stand_number,country_code',
                 'checkIn:id,badge_id,checked_in_at',
             ]);
 
@@ -92,9 +92,10 @@ class BadgeDirectoryController extends Controller
                         'function' => $badge->function,
 
                         'company' => [
-                            'name' => $badge->exhibitor?->company_name,
-                            'stand_number' => $badge->exhibitor?->stand_number,
-                        ],
+                        'name' => $badge->exhibitor?->company_name,
+                        'stand_number' => $badge->exhibitor?->stand_number,
+                       'country_code' => $badge->exhibitor?->country_code,
+                         ],
 
                         'status' => $badge->status,
                         'active' => $badge->is_active,

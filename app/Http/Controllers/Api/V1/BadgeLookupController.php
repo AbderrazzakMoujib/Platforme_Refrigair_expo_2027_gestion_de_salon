@@ -16,7 +16,7 @@ class BadgeLookupController extends Controller
         ]);
 
         $badge = Badge::query()
-            ->with('exhibitor:id,company_name,stand_number')
+            ->with('exhibitor:id,company_name,stand_number,country_code')
             ->where('qr_token', $validated['qr_token'])
             ->first();
 
@@ -50,10 +50,13 @@ class BadgeLookupController extends Controller
                 'first_name' => $badge->first_name,
                 'last_name' => $badge->last_name,
                 'function' => $badge->function,
+                'holder' => $badge->full_name,
+                'reference' => $badge->reference,
                 'company' => [
-                    'name' => $badge->exhibitor?->company_name,
-                    'stand_number' => $badge->exhibitor?->stand_number,
-                ],
+                              'name' => $badge->exhibitor?->company_name,
+                              'stand_number' => $badge->exhibitor?->stand_number,
+                              'country_code' => $badge->exhibitor?->country_code,
+                            ],
             ],
         ]);
     }
