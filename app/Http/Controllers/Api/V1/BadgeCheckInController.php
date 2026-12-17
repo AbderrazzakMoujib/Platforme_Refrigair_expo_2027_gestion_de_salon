@@ -58,7 +58,7 @@ class BadgeCheckInController extends Controller
                 ]);
             }
 
-            $badge->load('exhibitor:id,company_name,stand_number');
+            $badge->load('exhibitor:id,company_name,stand_number,country_code');
 
             return response()->json([
                 'success' => true,
@@ -72,10 +72,13 @@ class BadgeCheckInController extends Controller
                     'first_name' => $badge->first_name,
                     'last_name' => $badge->last_name,
                     'function' => $badge->function,
+                    'holder' => $badge->full_name,
+                    'qr_token' => $badge->qr_token,
                     'company' => [
-                        'name' => $badge->exhibitor?->company_name,
-                        'stand_number' => $badge->exhibitor?->stand_number,
-                    ],
+                                'name' => $badge->exhibitor?->company_name,
+                                'stand_number' => $badge->exhibitor?->stand_number,
+                                'country_code' => $badge->exhibitor?->country_code,
+                              ],
                     'checked_in_at' => $checkIn
                         ->checked_in_at
                         ->toIso8601String(),
