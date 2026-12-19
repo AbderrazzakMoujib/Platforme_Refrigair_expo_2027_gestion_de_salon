@@ -48,7 +48,7 @@
                 <span class="absolute bottom-2 left-3 rounded-full bg-white/15 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-white ring-1 ring-white/20">HVAC-R · Casablanca</span>
             </div>
             <p class="mt-3 text-sm font-extrabold">Refrigair Expo 2027</p>
-            <p class="mt-1 text-xs leading-5 text-blue-200">2–4 février 2027 · OFEC Casablanca</p>
+            <p class="mt-1 text-xs leading-5 text-blue-200">2–4 février 2027 · Casablanca</p>
         </div>
         <div class="mt-4 flex items-center gap-3 border-t border-white/10 pt-4">
             <x-profile-avatar :user="$user" class="size-10 shrink-0 text-xs" />

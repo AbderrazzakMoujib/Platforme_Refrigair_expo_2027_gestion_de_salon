@@ -8,7 +8,7 @@
     $t = $en
         ? [
             'title' => 'Conferences & Technology Lounge',
-            'subtitle' => 'Refrigair Expo 2027 · 2–4 February 2027 · OFEC Casablanca',
+            'subtitle' => 'Refrigair Expo 2027 · 2–4 February 2027 · Casablanca',
             'time' => 'Time',
             'space' => 'Space',
             'code' => 'Code',
@@ -21,7 +21,7 @@
         ]
         : [
             'title' => 'Conférences & Lounge des Technologies',
-            'subtitle' => 'Refrigair Expo 2027 · du 2 au 4 février 2027 · OFEC Casablanca',
+            'subtitle' => 'Refrigair Expo 2027 · du 2 au 4 février 2027 · Casablanca',
             'time' => 'Horaire',
             'space' => 'Espace',
             'code' => 'Code',

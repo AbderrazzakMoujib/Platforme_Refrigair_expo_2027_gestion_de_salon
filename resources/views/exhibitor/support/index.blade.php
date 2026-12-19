@@ -14,6 +14,15 @@
         'resolved' => 'bg-emerald-100 text-emerald-700',
     ];
 
+    $categories = [
+        'badges' => 'Badges',
+        'parking_badges' => 'Macarons de parking',
+        'stand' => 'Mon stand',
+        'equipment' => 'Équipements',
+        'account' => 'Compte / Accès',
+        'other' => 'Autre',
+    ];
+
     $input = 'mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-blue-500 focus:ring-blue-500';
 @endphp
 
@@ -91,6 +100,7 @@
 
                         @foreach ([
                             'badges' => 'Badges',
+                            'parking_badges' => 'Macarons de parking',
                             'stand' => 'Mon stand',
                             'equipment' => 'Équipements',
                             'account' => 'Compte / Accès',
@@ -102,6 +112,26 @@
                             </option>
                         @endforeach
                     </select>
+                </div>
+
+                <div id="other-subject-field" @class(['hidden' => old('category') !== 'other'])>
+                    <label for="other_subject" class="text-sm font-semibold text-slate-700">
+                        Précisez votre demande
+                    </label>
+                    <input
+                        id="other_subject"
+                        name="other_subject"
+                        type="text"
+                        maxlength="150"
+                        value="{{ old('other_subject') }}"
+                        placeholder="Indiquez le sujet de votre demande…"
+                        @required(old('category') === 'other')
+                        aria-describedby="other-subject-error"
+                        class="{{ $input }}"
+                    >
+                    @error('other_subject')
+                        <p id="other-subject-error" class="mt-2 text-sm font-medium text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div>
@@ -212,7 +242,15 @@
                             #{{ $ticket->id }} — {{ $ticket->subject }}
                         </h3>
 
+                        @if ($ticket->category === 'other' && $ticket->other_subject)
+                            <p class="mt-1 text-sm text-slate-600">
+                                Précision : {{ $ticket->other_subject }}
+                            </p>
+                        @endif
+
                         <p class="mt-2 text-xs text-slate-500">
+                            {{ $categories[$ticket->category] ?? 'Autre' }}
+                            ·
                             {{ $ticket->created_at->format('d/m/Y H:i') }}
                             · {{ $ticket->messages_count }} message(s)
                         </p>
@@ -237,5 +275,26 @@
     </section>
 
 </div>
+
+<script>
+    (() => {
+        const category = document.getElementById('category');
+        const field = document.getElementById('other-subject-field');
+        const input = document.getElementById('other_subject');
+
+        if (!category || !field || !input) return;
+
+        const updateOtherSubjectField = () => {
+            const isOther = category.value === 'other';
+            field.classList.toggle('hidden', !isOther);
+            input.required = isOther;
+
+            if (!isOther) input.value = '';
+        };
+
+        category.addEventListener('change', updateOtherSubjectField);
+        updateOtherSubjectField();
+    })();
+</script>
 
 </x-exhibitor.layout>

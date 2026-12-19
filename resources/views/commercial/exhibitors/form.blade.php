@@ -7,6 +7,7 @@
         $isEdit = (bool) $formMethod;
         $sponsorChecked = (bool) old('is_sponsor', $exhibitor->is_sponsor);
         $standType = old('stand_type', $exhibitor->stand_type ?: 'equipe');
+        $equipmentAccessAllowed = (bool) old('allow_equipment_access', $exhibitor->allow_equipment_access ?? false);
 
         $cancelUrl = $isEdit
             ? route('commercial.exhibitors.show', $exhibitor)
@@ -378,21 +379,37 @@
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <label for="stand_type_nu" class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition {{ $standType === 'nu' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200' }}">
-                            <input id="stand_type_nu" type="radio" name="stand_type" value="nu" required @checked($standType === 'nu') class="mt-1 border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
-                            <span>
-                                <span class="block text-sm font-bold text-[#0F2347]">Stand Nu — Espace uniquement</span>
-                                <span class="mt-1 block text-xs leading-relaxed text-slate-600">L’exposant aménage lui-même son espace. Les options et équipements ne sont pas accessibles.</span>
-                            </span>
-                        </label>
+                        <div id="stand-card-nu" class="rounded-xl border p-4 transition {{ $standType === 'nu' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200' }}">
+                            <label for="stand_type_nu" class="flex cursor-pointer items-start gap-3">
+                                <input id="stand_type_nu" type="radio" name="stand_type" value="nu" required @checked($standType === 'nu') class="mt-1 border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                <span>
+                                    <span class="block text-sm font-bold text-[#0F2347]">Stand Nu — Espace uniquement</span>
+                                    <span class="mt-1 block text-xs leading-relaxed text-slate-600">L'exposant am&eacute;nage lui-m&ecirc;me son espace. L'acc&egrave;s aux &eacute;quipements et options peut &ecirc;tre autoris&eacute; ci-dessous.</span>
+                                </span>
+                            </label>
 
-                        <label for="stand_type_equipe" class="flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition {{ $standType === 'equipe' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200' }}">
-                            <input id="stand_type_equipe" type="radio" name="stand_type" value="equipe" required @checked($standType === 'equipe') class="mt-1 border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
-                            <span>
-                                <span class="block text-sm font-bold text-[#0F2347]">Stand Équipé</span>
-                                <span class="mt-1 block text-xs leading-relaxed text-slate-600">Stand modulaire comprenant une table et deux chaises, avec accès aux options et équipements.</span>
-                            </span>
-                        </label>
+                            <div id="nu-equipment-access" class="mt-4 border-t border-slate-200/80 pt-3 {{ $standType === 'nu' ? '' : 'hidden' }}">
+                                <input type="hidden" name="allow_equipment_access" value="0">
+                                <label for="allow_equipment_access" class="flex cursor-pointer items-start gap-2.5 text-sm font-semibold text-slate-700">
+                                    <input id="allow_equipment_access" type="checkbox" name="allow_equipment_access" value="1" @checked($equipmentAccessAllowed) class="mt-0.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                    <span>Autoriser l'acc&egrave;s aux &eacute;quipements</span>
+                                </label>
+                                <p class="mt-1 pl-6 text-xs leading-relaxed text-slate-500">Autorise aussi l'acc&egrave;s aux options du stand.</p>
+                                @error('allow_equipment_access')
+                                    <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div id="stand-card-equipe" class="rounded-xl border p-4 transition {{ $standType === 'equipe' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : 'border-slate-200 hover:border-blue-200' }}">
+                            <label for="stand_type_equipe" class="flex cursor-pointer items-start gap-3">
+                                <input id="stand_type_equipe" type="radio" name="stand_type" value="equipe" required @checked($standType === 'equipe') class="mt-1 border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                <span>
+                                    <span class="block text-sm font-bold text-[#0F2347]">Stand &Eacute;quip&eacute;</span>
+                                    <span class="mt-1 block text-xs leading-relaxed text-slate-600">Stand modulaire comprenant une table et deux chaises, avec acc&egrave;s automatique aux options et &eacute;quipements.</span>
+                                </span>
+                            </label>
+                        </div>
                     </div>
 
                     @error('stand_type')
@@ -523,6 +540,24 @@
 
                             @enderror
 
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                            <label for="parking_badges_count" class="mb-2 block text-sm font-semibold text-slate-700">
+                                Nombre de macarons de parking
+                            </label>
+                            <input id="parking_badges_count"
+                                   name="parking_badges_count"
+                                   type="number"
+                                   min="0"
+                                   max="100000"
+                                   step="1"
+                                   value="{{ old('parking_badges_count', $exhibitor->parking_badges_count ?? 0) }}"
+                                   class="{{ $inputClass }}">
+                            <p class="mt-2 text-xs leading-relaxed text-slate-500">Information distincte des badges d'accès au salon.</p>
+                            @error('parking_badges_count')
+                                <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
@@ -861,6 +896,33 @@
 
                 sponsorToggle.addEventListener('change', updateSponsorHint);
             }
+
+            const standNuInput = document.getElementById('stand_type_nu');
+            const standEquippedInput = document.getElementById('stand_type_equipe');
+            const nuEquipmentAccess = document.getElementById('nu-equipment-access');
+            const nuStandCard = document.getElementById('stand-card-nu');
+            const equippedStandCard = document.getElementById('stand-card-equipe');
+
+            const syncStandType = () => {
+                if (!standNuInput || !standEquippedInput || !nuEquipmentAccess) return;
+
+                const isNu = standNuInput.checked;
+                nuEquipmentAccess.classList.toggle('hidden', !isNu);
+
+                [[nuStandCard, isNu], [equippedStandCard, standEquippedInput.checked]].forEach(([card, selected]) => {
+                    if (!card) return;
+                    card.classList.toggle('border-blue-500', selected);
+                    card.classList.toggle('bg-blue-50', selected);
+                    card.classList.toggle('ring-2', selected);
+                    card.classList.toggle('ring-blue-100', selected);
+                    card.classList.toggle('border-slate-200', !selected);
+                    card.classList.toggle('hover:border-blue-200', !selected);
+                });
+            };
+
+            standNuInput?.addEventListener('change', syncStandType);
+            standEquippedInput?.addEventListener('change', syncStandType);
+            syncStandType();
 
             const logoInput = document.getElementById('logo');
             const preview = document.getElementById('logo-preview');

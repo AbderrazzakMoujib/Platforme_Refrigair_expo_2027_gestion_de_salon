@@ -164,7 +164,7 @@
                     </p>
 
                     <p class="mt-1 text-xs text-slate-500">
-                        OFEC, Casablanca
+                        Casablanca
                     </p>
                 </div>
             </div>

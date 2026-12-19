@@ -237,7 +237,7 @@ class ProgrammeTest extends TestCase
         $response = $this->actingAs($exhibitor->user)
             ->get(route('exhibitor.programme.index'))
             ->assertOk()
-            ->assertSee('Refrigair Expo 2027 · du 2 au 4 février 2027 · OFEC Casablanca')
+            ->assertSee('Refrigair Expo 2027 · du 2 au 4 février 2027 · Casablanca')
             ->assertSee('Mes créneaux')
             ->assertSee('Notre innovation')
             ->assertSee('Mon créneau')

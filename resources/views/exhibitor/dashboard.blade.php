@@ -82,7 +82,7 @@
 <div class="w-full min-w-0 overflow-hidden rounded-2xl border border-blue-100 bg-[#DFF2F8] shadow-sm lg:w-[570px] lg:shrink-0">
     <img
         src="{{ asset('assets/images/refrig_air_expo_cover.jpg') }}"
-        alt="REFRIGAIR EXPO 2027 — Du 2 au 4 février 2027, OFEC Casablanca"
+        alt="REFRIGAIR EXPO 2027 — Du 2 au 4 février 2027, Casablanca"
         class="block h-auto w-full object-contain"
         loading="eager"
         decoding="async"

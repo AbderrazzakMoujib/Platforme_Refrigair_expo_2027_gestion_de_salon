@@ -122,6 +122,10 @@
                         {{ $exhibitor->area_sqm }} m²
                     </dd>
                 </div>
+                <div>
+                    <dt class="text-xs text-slate-500">Macarons de parking attribués</dt>
+                    <dd class="mt-1 font-semibold">{{ (int) ($exhibitor->parking_badges_count ?? 0) }}</dd>
+                </div>
             </dl>
         </article>
 

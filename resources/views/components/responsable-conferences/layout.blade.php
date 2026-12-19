@@ -145,7 +145,7 @@
             <p class="mt-2 text-xs leading-5 text-blue-200">
                 02 – 04 Février 2027
                 <br>
-                OFEC · Casablanca
+                Casablanca
             </p>
 
             <div class="mt-3 flex items-center gap-2 text-xs text-emerald-300">

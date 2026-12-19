@@ -781,9 +781,9 @@
                  aria-label="Refrigair Expo 2027">
 
             <img
-                src="{{ asset('assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-afich_refrigair-expo_2027.jpeg') }}"
+                src="{{ asset('assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-afich_refrigair-expo_2027.png') }}"
                 class="poster-image"
-                alt="Refrigair Expo 2027 — 2 au 4 février 2027, OFEC Casablanca"
+                alt="Refrigair Expo 2027 — 2 au 4 février 2027, Casablanca"
                 fetchpriority="high"
             >
 

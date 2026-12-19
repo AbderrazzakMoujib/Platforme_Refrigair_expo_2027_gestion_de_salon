@@ -66,6 +66,7 @@ class ExhibitorSupportController extends Controller
                 'required',
                 Rule::in([
                     'badges',
+                    'parking_badges',
                     'stand',
                     'equipment',
                     'account',
@@ -76,6 +77,12 @@ class ExhibitorSupportController extends Controller
                 'required',
                 'string',
                 'max:5000',
+            ],
+            'other_subject' => [
+                'exclude_unless:category,other',
+                Rule::requiredIf($request->input('category') === 'other'),
+                'string',
+                'max:150',
             ],
         ]);
 
@@ -101,6 +108,9 @@ class ExhibitorSupportController extends Controller
                 'commercial_id' => $exhibitor->commercial_id,
                 'subject' => $validated['subject'],
                 'category' => $validated['category'],
+                'other_subject' => $validated['category'] === 'other'
+                    ? trim($validated['other_subject'])
+                    : null,
                 'status' => 'pending',
             ]);
 

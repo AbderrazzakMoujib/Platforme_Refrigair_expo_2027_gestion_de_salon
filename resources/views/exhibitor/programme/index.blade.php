@@ -95,7 +95,7 @@
                 <a href="{{ route('exposant.index') }}" style="color:inherit">Espace exposant</a> / <span style="color:#2563EB">Programme</span>
             </p>
             <h1 style="margin-top:4px;font-size:1.6rem;font-weight:900">Programme</h1>
-            <p style="font-size:.85rem;color:#475569;font-weight:600">Refrigair Expo 2027 · du 2 au 4 février 2027 · OFEC Casablanca</p>
+            <p style="font-size:.85rem;color:#475569;font-weight:600">Refrigair Expo 2027 · du 2 au 4 février 2027 · Casablanca</p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
             @foreach ($documents->sortKeys() as $document)
@@ -160,7 +160,7 @@
         <div class="pg-doc">
             <div class="pg-brand"><img src="{{ $logo }}" alt="Refrigair Expo 2027 – 5e édition"></div>
             <h2 class="pg-title">Programme provisoire<br>Refrigair Expo 2027</h2>
-            <p class="pg-subtitle">REFRIGAIR EXPO 2027 – 5ème édition – Du 2 au 4 février 2027 – OFEC, Casablanca</p>
+            <p class="pg-subtitle">REFRIGAIR EXPO 2027 – 5ème édition – Du 2 au 4 février 2027 – Casablanca</p>
             <nav aria-label="Sommaire du programme" style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:.8rem;font-weight:700">
                 <a href="#programme-scientifique" class="pg-btn pg-btn-outline" style="padding:6px 12px">1. Programme scientifique</a>
                 <a href="#programme-salle" class="pg-btn pg-btn-outline" style="padding:6px 12px">2. Salle de conférence</a>

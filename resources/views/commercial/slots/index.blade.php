@@ -25,7 +25,7 @@ $currencyTotals = fn ($totals) => collect($totals)->map(fn ($amount, $currency) 
                 <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-blue-100 text-blue-700"><img src="{{ $icon('calendar-check') }}" alt="" class="size-6"></span>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tight text-[#0F2347] sm:text-3xl">Conférences & Lounge</h1>
-                    <p class="mt-1 text-sm text-slate-500">Gestion commerciale des créneaux, réservations et demandes · OFEC Casablanca · 2–4 février 2027</p>
+                    <p class="mt-1 text-sm text-slate-500">Gestion commerciale des créneaux, réservations et demandes · Casablanca · 2–4 février 2027</p>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">

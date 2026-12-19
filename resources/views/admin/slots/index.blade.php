@@ -84,7 +84,7 @@
                     <h1 class="text-2xl font-extrabold tracking-tight text-[#0F2347] sm:text-3xl">Conférences &amp; Lounge des Technologies</h1>
                     <p class="mt-1 text-sm text-slate-500">Suivi, planning et reporting des réservations · REFRIGAIR EXPO 2027</p>
                     <p class="mt-1 flex items-center gap-2 text-xs font-semibold text-blue-700">
-                        <img src="{{ $icon('map-pin') }}" alt="" class="size-3.5" aria-hidden="true"> OFEC Casablanca · 2–4 février 2027
+                        <img src="{{ $icon('map-pin') }}" alt="" class="size-3.5" aria-hidden="true"> Casablanca · 2–4 février 2027
                     </p>
                 </div>
             </div>

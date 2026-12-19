@@ -22,7 +22,7 @@ Votre accès à la plateforme REFRIGAIR EXPO 2027 a été créé.
 Adresse email de connexion : {{ $user->email }}
 
 @if ($role === 'exposant')
-Votre espace vous permet de consulter les informations de votre entreprise et de votre stand, gérer les badges, soumettre des demandes d'équipements, suivre vos demandes et notifications, demander un créneau Conférences & Lounge et contacter votre Commercial référent. Le salon se déroule du 2 au 4 février 2027 à l'OFEC de Casablanca.
+Votre espace vous permet de consulter les informations de votre entreprise et de votre stand, gérer les badges, soumettre des demandes d'équipements, suivre vos demandes et notifications, demander un créneau Conférences & Lounge et contacter votre Commercial référent. Le salon se déroule du 2 au 4 février 2027 à Casablanca.
 @elseif ($role === 'commercial')
 Votre espace vous permet de gérer vos entreprises exposantes et leurs accès, suivre les badges, gérer le catalogue partagé et les demandes d'équipements, traiter l'assistance et suivre les réservations Conférences & Lounge selon vos permissions.
 @elseif ($role === 'responsable_technique')

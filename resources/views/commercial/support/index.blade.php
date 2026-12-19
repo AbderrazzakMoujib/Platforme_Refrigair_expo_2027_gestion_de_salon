@@ -9,6 +9,15 @@
         'in_progress' => 'bg-blue-100 text-blue-700',
         'resolved' => 'bg-emerald-100 text-emerald-700',
     ];
+
+    $categories = [
+        'badges' => 'Badges',
+        'parking_badges' => 'Macarons de parking',
+        'stand' => 'Stand',
+        'equipment' => 'Équipements',
+        'account' => 'Compte exposant',
+        'other' => 'Autre',
+    ];
 @endphp
 
 <div class="space-y-6">
@@ -44,6 +53,7 @@
                         <th class="px-5 py-4">N°</th>
                         <th class="px-5 py-4">Entreprise</th>
                         <th class="px-5 py-4">Sujet</th>
+                        <th class="px-5 py-4">Catégorie</th>
                         <th class="px-5 py-4">Date</th>
                         <th class="px-5 py-4">Statut</th>
                         <th class="px-5 py-4 text-right">Action</th>
@@ -64,6 +74,13 @@
 
                             <td class="px-5 py-4 font-semibold text-[#0F2347]">
                                 {{ $ticket->subject }}
+                                @if ($ticket->category === 'other' && $ticket->other_subject)
+                                    <span class="mt-1 block text-xs font-normal text-slate-500">Précision : {{ $ticket->other_subject }}</span>
+                                @endif
+                            </td>
+
+                            <td class="px-5 py-4 text-slate-600">
+                                {{ $categories[$ticket->category] ?? 'Autre' }}
                             </td>
 
                             <td class="whitespace-nowrap px-5 py-4 text-slate-500">
@@ -86,7 +103,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6"
+                            <td colspan="7"
                                 class="px-6 py-14 text-center text-slate-500">
                                 Aucune demande d'assistance reçue.
                             </td>

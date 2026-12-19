@@ -172,7 +172,7 @@
             </main>
 
             <footer class="badge-footer">
-                OFEC CASABLANCA · MAROC
+                CASABLANCA · MAROC
             </footer>
         </article>
     @endforeach

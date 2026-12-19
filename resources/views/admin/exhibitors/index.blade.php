@@ -321,7 +321,12 @@
 
                         <option value="active"
                             @selected(request('access') === 'active')>
-                            Comptes actifs
+                            Comptes activés
+                        </option>
+
+                        <option value="unactivated"
+                            @selected(request('access') === 'unactivated')>
+                            Comptes non activés
                         </option>
 
                         <option value="inactive"
@@ -565,7 +570,7 @@
 
                                     <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
                                         <span class="size-2 rounded-full bg-emerald-500"></span>
-                                        Actif
+                                        Compte activé
                                     </span>
 
                                 @else

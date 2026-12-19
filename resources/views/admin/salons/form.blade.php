@@ -335,7 +335,7 @@
                                    required
                                    maxlength="255"
                                    value="{{ old('venue', $salon->venue) }}"
-                                   placeholder="Ex : OFEC Casablanca"
+                                   placeholder="Ex : Casablanca"
                                    class="{{ $field }}">
 
                             @error('venue')

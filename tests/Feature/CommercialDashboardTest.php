@@ -392,6 +392,58 @@ public function test_sidebar_shows_unread_support_messages_and_notifications(): 
             ->assertDontSee('data-nav-count=', false);
     }
 
+    public function test_sidebar_groups_preserve_routes_and_open_the_active_group_on_desktop_and_mobile(): void
+    {
+        $commercial = User::factory()->create(['role' => 'commercial']);
+
+        $response = $this->actingAs($commercial)
+            ->get(route('commercial.catalog.index'))
+            ->assertOk();
+
+        $html = $response->getContent();
+        $this->assertSame(2, substr_count($html, 'data-sidebar-group="exhibitors"'));
+        $this->assertSame(2, preg_match_all('/data-sidebar-group="exhibitors"[^>]*\bopen\b/', $html));
+        $this->assertSame(0, preg_match_all('/data-sidebar-group="sponsorship"[^>]*\bopen\b/', $html));
+        $this->assertSame(0, preg_match_all('/data-sidebar-group="equipment"[^>]*\bopen\b/', $html));
+
+        $orderedMarkers = [
+            route('commercial.index'),
+            route('commercial.salon-plan.index'),
+            'data-sidebar-group="exhibitors"',
+            'data-sidebar-group="sponsorship"',
+            'data-sidebar-group="equipment"',
+            route('commercial.slots.index'),
+            route('commercial.support.index'),
+            route('commercial.notifications.index'),
+            route('commercial.profile.edit'),
+        ];
+        $lastPosition = -1;
+        foreach ($orderedMarkers as $marker) {
+            $position = strpos($html, $marker);
+            $this->assertNotFalse($position, "Sidebar marker [{$marker}] was not rendered.");
+            $this->assertGreaterThan($lastPosition, $position, "Sidebar marker [{$marker}] is out of order.");
+            $lastPosition = $position;
+        }
+
+        foreach ([
+            'commercial.index',
+            'commercial.salon-plan.index',
+            'commercial.exhibitors.index',
+            'commercial.catalog.index',
+            'commercial.social-publications.index',
+            'commercial.badges.index',
+            'commercial.sponsorship.index',
+            'commercial.equipements.index',
+            'commercial.equipment-requests.index',
+            'commercial.slots.index',
+            'commercial.support.index',
+            'commercial.notifications.index',
+            'commercial.profile.edit',
+        ] as $routeName) {
+            $response->assertSee(route($routeName), false);
+        }
+    }
+
     public function test_dashboard_is_forbidden_to_other_roles_and_guests(): void
     {
         $this->get(route('commercial.index'))->assertRedirect(route('login'));

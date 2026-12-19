@@ -17,7 +17,7 @@ class AdminSalonsTest extends TestCase
             'name' => 'Refrigair Expo',
             'edition' => '2027',
             'city' => 'Casablanca',
-            'venue' => 'OFEC Casablanca',
+            'venue' => 'Casablanca',
             'start_date' => '2027-02-02',
             'end_date' => '2027-02-04',
             'description' => 'Salon professionnel du froid et de la climatisation.',
@@ -57,13 +57,13 @@ class AdminSalonsTest extends TestCase
 
         $this->get(route('admin.salons.show', $salon))
             ->assertOk()
-            ->assertSee('OFEC Casablanca');
+            ->assertSee('Casablanca');
 
         $this->put(
             route('admin.salons.update', $salon),
             [
                 ...$this->salonData(),
-                'venue' => 'OFEC - Casablanca',
+                'venue' => 'Casablanca',
                 'status' => 'active',
                 'registration_open' => '1',
             ]
@@ -71,7 +71,7 @@ class AdminSalonsTest extends TestCase
 
         $this->assertDatabaseHas('salons', [
             'id' => $salon->id,
-            'venue' => 'OFEC - Casablanca',
+            'venue' => 'Casablanca',
             'status' => 'active',
             'registration_open' => 1,
         ]);

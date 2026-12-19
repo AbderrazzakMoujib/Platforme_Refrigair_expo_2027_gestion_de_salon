@@ -135,7 +135,11 @@
                     <option value="">Tous les statuts</option>
 
                     <option value="active" @selected(request('status') === 'active')>
-                        Accès actif
+                        Compte activé
+                    </option>
+
+                    <option value="unactivated" @selected(request('status') === 'unactivated')>
+                        Compte non activé
                     </option>
 
                     <option value="inactive" @selected(request('status') === 'inactive')>
@@ -199,12 +203,17 @@
 
                                 $status = ! $exhibitor->user
                                     ? 'Sans accès'
-                                    : \App\Models\CommercialInvitation::statusFor($exhibitor->user);
+                                    : (! $exhibitor->user->is_active
+                                        ? 'Compte désactivé'
+                                        : ($exhibitor->user->password === null
+                                            ? 'Compte non activé'
+                                            : 'Compte activé'));
 
                                 $statusClass = match ($status) {
-                                    'Actif', 'Activé', 'Invitation envoyée' => 'bg-emerald-50 text-emerald-700',
-                                    'Désactivé' => 'bg-red-50 text-red-700',
-                                    default => 'bg-amber-50 text-amber-700',
+                                    'Compte activé' => 'bg-emerald-50 text-emerald-700',
+                                    'Compte désactivé' => 'bg-red-50 text-red-700',
+                                    'Compte non activé' => 'bg-amber-50 text-amber-700',
+                                    default => 'bg-slate-100 text-slate-600',
                                 };
                             @endphp
 
@@ -304,7 +313,7 @@
                                 <td class="px-4 py-4">
 
                                     <span class="whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold {{ $statusClass }}">
-                                        {{ $exhibitor->user && $exhibitor->user->is_active && $exhibitor->user->password === null ? 'Compte non activé' : ($status === 'Actif' ? 'Compte activé' : $status) }}
+                                        {{ $status }}
                                     </span>
                                     @if ($exhibitor->user && $exhibitor->user->is_active && $exhibitor->user->password === null)
                                         <p class="mt-1 text-xs text-slate-500">{{ \App\Models\CommercialInvitation::statusFor($exhibitor->user) }}</p>

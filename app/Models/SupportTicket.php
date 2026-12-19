@@ -14,6 +14,7 @@ class SupportTicket extends Model
         'commercial_id',
         'subject',
         'category',
+        'other_subject',
         'status',
         'resolved_at',
     ];

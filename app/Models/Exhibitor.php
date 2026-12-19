@@ -23,8 +23,10 @@ class Exhibitor extends Model
         'phone',
         'stand_number',
         'stand_type',
+        'allow_equipment_access',
         'area_sqm',
         'authorized_badges',
+        'parking_badges_count',
         'country_code',
         'logo',
         'is_sponsor',
@@ -35,7 +37,9 @@ class Exhibitor extends Model
         return [
             'area_sqm' => 'decimal:2',
             'authorized_badges' => 'integer',
+            'parking_badges_count' => 'integer',
             'is_sponsor' => 'boolean',
+            'allow_equipment_access' => 'boolean',
         ];
     }
 
@@ -43,7 +47,10 @@ class Exhibitor extends Model
     public function canAccessStandEquipmentModules(): bool
     {
         // Keep the historical behavior for rows created before this field existed.
-        return ($this->stand_type ?: 'equipe') === 'equipe';
+        $standType = $this->stand_type ?: 'equipe';
+
+        return $standType === 'equipe'
+            || ($standType === 'nu' && (bool) $this->allow_equipment_access);
     }
 
     protected static function booted(): void

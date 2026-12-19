@@ -533,6 +533,14 @@ class AuthenticationTest extends TestCase
             'is_active' => false,
         ]);
 
+        User::factory()->create([
+            'name' => 'Nadia Unactivated',
+            'email' => 'unactivated@example.test',
+            'role' => 'commercial',
+            'is_active' => true,
+            'password' => null,
+        ]);
+
         $this->actingAs($admin)
             ->get(route('admin.commerciaux.index', [
                 'search' => 'nadia',
@@ -540,6 +548,16 @@ class AuthenticationTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('Nadia Active')
+            ->assertDontSee('Nadia Inactive')
+            ->assertDontSee('Nadia Unactivated');
+
+        $this->get(route('admin.commerciaux.index', [
+            'search' => 'nadia',
+            'status' => 'unactivated',
+        ]))
+            ->assertOk()
+            ->assertSee('Nadia Unactivated')
+            ->assertDontSee('Nadia Active')
             ->assertDontSee('Nadia Inactive');
     }
 

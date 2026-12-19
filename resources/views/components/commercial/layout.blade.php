@@ -82,6 +82,69 @@
             'active' => request()->routeIs('commercial.profile.*'),
         ],
     ];
+
+    $labelsByRoute = [
+        'commercial.equipements.index' => "\u{00C9}quipements",
+        'commercial.equipment-requests.index' => "Demandes d'\u{00E9}quipements",
+        'commercial.slots.index' => "Conf\u{00E9}rences & Lounge",
+    ];
+
+    foreach ($navigation as &$item) {
+        $item['label'] = $labelsByRoute[$item['route']] ?? $item['label'];
+    }
+    unset($item);
+
+    $directRoutes = [
+        'commercial.index',
+        'commercial.salon-plan.index',
+        'commercial.slots.index',
+        'commercial.support.index',
+        'commercial.notifications.index',
+        'commercial.profile.edit',
+    ];
+
+    $directNavigation = array_values(array_filter(
+        $navigation,
+        fn (array $item): bool => in_array($item['route'], $directRoutes, true)
+    ));
+
+    $navigationGroups = collect([
+        [
+            'key' => 'exhibitors',
+            'label' => 'Gestion exposants',
+            'icon' => 'users',
+            'routes' => [
+                'commercial.exhibitors.index',
+                'commercial.catalog.index',
+                'commercial.social-publications.index',
+                'commercial.badges.index',
+            ],
+        ],
+        [
+            'key' => 'sponsorship',
+            'label' => 'Sponsoring',
+            'icon' => 'badge',
+            'routes' => ['commercial.sponsorship.index'],
+        ],
+        [
+            'key' => 'equipment',
+            'label' => "\u{00C9}quipements",
+            'icon' => 'box',
+            'routes' => [
+                'commercial.equipements.index',
+                'commercial.equipment-requests.index',
+            ],
+        ],
+    ])->map(function (array $group) use ($navigation): array {
+        $group['items'] = array_values(array_filter(
+            $navigation,
+            fn (array $item): bool => in_array($item['route'], $group['routes'], true)
+        ));
+        $group['active'] = collect($group['items'])->contains('active', true);
+        unset($group['routes']);
+
+        return $group;
+    })->all();
 @endphp
 
 @php
@@ -125,6 +188,30 @@
         href="{{ asset('assets/images/icons/favicon_io.png') }}"
     >
 
+    <style>
+        .commercial-sidebar-scroll {
+            scrollbar-color: rgb(100 116 139 / 55%) transparent;
+            scrollbar-width: thin;
+        }
+
+        .commercial-sidebar-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .commercial-sidebar-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .commercial-sidebar-scroll::-webkit-scrollbar-thumb {
+            border-radius: 999px;
+            background: rgb(100 116 139 / 55%);
+        }
+
+        .commercial-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgb(148 163 184 / 75%);
+        }
+    </style>
+
     @vite([
         'resources/css/app.css',
         'resources/js/app.js'
@@ -139,7 +226,7 @@
     {{-- DESKTOP SIDEBAR --}}
     {{-- ===================================================== --}}
 
-    <aside class="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col bg-[#0F2347] px-5 py-6 md:flex">
+    <aside class="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col overflow-x-hidden bg-[#0F2347] px-5 py-5 md:flex">
 
 
         {{-- LOGO --}}
@@ -161,40 +248,23 @@
 
         {{-- NAVIGATION --}}
 
-        <nav
-            class="mt-8 min-h-0 flex-1 space-y-1 overflow-y-auto pb-5"
-            aria-label="Navigation commerciale"
-        >
-
-            @foreach ($navigation as $item)
-
-                <div class="relative">
-                    <x-admin.sidebar-link
-                        :label="$item['label']"
-                        :icon="$item['icon']"
-                        :href="route($item['route'])"
-                        :active="$item['active']"
-                        :available="true"
-                    />
-                    @if (($navCounts[$item['route']] ?? 0) > 0)
-                        <span class="pointer-events-none absolute right-3 top-1/2 min-w-5 -translate-y-1/2 rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[11px] font-bold leading-4 text-white" data-nav-count="{{ $item['route'] }}">
-                            {{ $navCounts[$item['route']] > 99 ? '99+' : $navCounts[$item['route']] }}<span class="sr-only"> {{ $navCountLabels[$item['route']] }}</span>
-                        </span>
-                    @endif
-                </div>
-
-            @endforeach
-
-        </nav>
+        @include('components.commercial.partials.sidebar-navigation', [
+            'directNavigation' => $directNavigation,
+            'navigationGroups' => $navigationGroups,
+            'navCounts' => $navCounts,
+            'navCountLabels' => $navCountLabels,
+            'instance' => 'desktop',
+            'navigationLabel' => 'Navigation commerciale',
+        ])
 
 
         {{-- SIDEBAR FOOTER --}}
 
-        <div class="shrink-0 rounded-xl border border-white/10 bg-white/5 p-4">
+        <div class="shrink-0 rounded-xl border border-white/10 bg-white/5 p-3">
 
             <div class="flex items-center gap-3">
 
-                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white">
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-white/10 text-white">
 
                     <x-admin.icon
                         name="inbox"
@@ -223,7 +293,7 @@
 
             <a
                 href="{{ route('commercial.support.index') }}"
-                class="mt-4 block rounded-xl bg-[#2563EB] px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-blue-600"
+                class="mt-3 block rounded-xl bg-[#2563EB] px-4 py-2.5 text-center text-sm font-bold text-white transition hover:bg-blue-600"
             >
 
                 Voir les demandes
@@ -265,34 +335,15 @@
 
                     </summary>
 
-                    <div class="absolute left-0 top-12 z-50 max-h-[80vh] w-72 overflow-y-auto rounded-xl bg-[#0F2347] p-3 shadow-xl">
-
-                        <nav
-                            class="space-y-1"
-                            aria-label="Navigation mobile commerciale"
-                        >
-
-                            @foreach ($navigation as $item)
-
-                                <div class="relative">
-                                    <x-admin.sidebar-link
-                                        :label="$item['label']"
-                                        :icon="$item['icon']"
-                                        :href="route($item['route'])"
-                                        :active="$item['active']"
-                                        :available="true"
-                                    />
-                                    @if (($navCounts[$item['route']] ?? 0) > 0)
-                                        <span class="pointer-events-none absolute right-3 top-1/2 min-w-5 -translate-y-1/2 rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[11px] font-bold leading-4 text-white">
-                                            {{ $navCounts[$item['route']] > 99 ? '99+' : $navCounts[$item['route']] }}<span class="sr-only"> {{ $navCountLabels[$item['route']] }}</span>
-                                        </span>
-                                    @endif
-                                </div>
-
-                            @endforeach
-
-                        </nav>
-
+                    <div class="commercial-sidebar-scroll absolute left-0 top-12 z-50 max-h-[80vh] w-72 max-w-[calc(100vw-2rem)] overflow-x-hidden overflow-y-auto rounded-xl bg-[#0F2347] p-3 shadow-xl">
+                        @include('components.commercial.partials.sidebar-navigation', [
+                            'directNavigation' => $directNavigation,
+                            'navigationGroups' => $navigationGroups,
+                            'navCounts' => $navCounts,
+                            'navCountLabels' => $navCountLabels,
+                            'instance' => 'mobile',
+                            'navigationLabel' => 'Navigation mobile commerciale',
+                        ])
                     </div>
 
                 </details>

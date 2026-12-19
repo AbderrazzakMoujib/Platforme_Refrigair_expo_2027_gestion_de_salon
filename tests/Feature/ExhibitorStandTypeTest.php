@@ -88,6 +88,95 @@ class ExhibitorStandTypeTest extends TestCase
         }
     }
 
+    public function test_new_stand_nu_exhibitors_default_to_no_equipment_access_and_checkbox_is_inside_the_card(): void
+    {
+        Mail::fake();
+        $commercial = User::factory()->create(['role' => 'commercial']);
+
+        $this->actingAs($commercial)
+            ->get(route('commercial.exhibitors.create'))
+            ->assertOk()
+            ->assertSee('id="nu-equipment-access"', false)
+            ->assertSee("Autoriser l'acc&egrave;s aux &eacute;quipements", false)
+            ->assertSee('class="mt-4 border-t border-slate-200/80 pt-3 hidden"', false)
+            ->assertDontSee('id="allow_equipment_access" type="checkbox" name="allow_equipment_access" value="1" checked', false);
+
+        $email = 'nu-default-'.Str::random(8).'@example.test';
+        $this->post(route('commercial.exhibitors.store'), $this->payload($email, 'nu'))
+            ->assertRedirect();
+
+        $exhibitor = Exhibitor::query()->where('email', $email)->firstOrFail();
+        $this->assertFalse($exhibitor->allow_equipment_access);
+        $this->assertFalse($exhibitor->canAccessStandEquipmentModules());
+    }
+
+    public function test_stand_nu_access_checkbox_is_persisted_and_controls_equipment_routes(): void
+    {
+        [$commercial, $account, $exhibitor] = $this->exhibitorAccount('nu', 'Nu autorisé');
+
+        $this->actingAs($commercial)
+            ->get(route('commercial.exhibitors.edit', $exhibitor))
+            ->assertOk()
+            ->assertSee('id="nu-equipment-access"', false)
+            ->assertDontSee('class="mt-4 border-t border-slate-200/80 pt-3 hidden"', false)
+            ->assertDontSee('id="allow_equipment_access" type="checkbox" name="allow_equipment_access" value="1" checked', false);
+
+        $this->actingAs($commercial)->put(route('commercial.exhibitors.update', $exhibitor), [
+            ...$this->payload($exhibitor->email, 'nu'),
+            'company_name' => $exhibitor->company_name,
+            'allow_equipment_access' => '1',
+        ])->assertRedirect(route('commercial.exhibitors.show', $exhibitor));
+
+        $exhibitor->refresh();
+        $this->assertTrue($exhibitor->allow_equipment_access);
+        $this->assertTrue($exhibitor->canAccessStandEquipmentModules());
+
+        $this->actingAs($commercial)
+            ->get(route('commercial.exhibitors.edit', $exhibitor))
+            ->assertOk()
+            ->assertSee('id="allow_equipment_access" type="checkbox" name="allow_equipment_access" value="1" checked', false);
+
+        $equipment = Equipment::query()->create([
+            'name' => 'Chaise autorisée',
+            'category' => 'Mobilier',
+            'price' => '50.00',
+            'quantity_available' => 4,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($account)
+            ->get(route('exhibitor.stand-options.index'))
+            ->assertOk()
+            ->assertSee('Options du stand');
+
+        $this->post(route('exhibitor.stand-options.store'), [
+            'items' => [$equipment->id => 1],
+        ])->assertRedirect(route('exhibitor.requests.index'));
+    }
+
+    public function test_equipped_stand_always_has_access_and_ignores_nu_access_checkbox_value(): void
+    {
+        [$commercial, , $exhibitor] = $this->exhibitorAccount('equipe', 'Stand équipe automatique');
+
+        $this->actingAs($commercial)->put(route('commercial.exhibitors.update', $exhibitor), [
+            ...$this->payload($exhibitor->email, 'equipe'),
+            'company_name' => $exhibitor->company_name,
+            'allow_equipment_access' => '1',
+        ])->assertRedirect(route('commercial.exhibitors.show', $exhibitor));
+
+        $this->assertDatabaseHas('exhibitors', [
+            'id' => $exhibitor->id,
+            'stand_type' => 'equipe',
+            'allow_equipment_access' => false,
+        ]);
+        $this->assertTrue($exhibitor->fresh()->canAccessStandEquipmentModules());
+
+        $this->actingAs($commercial)
+            ->get(route('commercial.exhibitors.edit', $exhibitor))
+            ->assertOk()
+            ->assertSee('class="mt-4 border-t border-slate-200/80 pt-3 hidden"', false);
+    }
+
     public function test_commercial_can_update_all_stand_and_sponsoring_combinations_independently(): void
     {
         [$commercial, , $exhibitor] = $this->exhibitorAccount('nu', 'Stand + Sponsor indépendants');

@@ -29,8 +29,9 @@ class CommercialExhibitorController extends Controller
         $totalExhibitors = (clone $baseQuery)->count();
 
         $activeExhibitors = (clone $baseQuery)
-            ->whereHas('user', fn ($query) =>
-                $query->where('is_active', true)
+            ->whereHas('user', fn ($query) => $query
+                ->where('is_active', true)
+                ->whereNotNull('password')
             )->count();
 
         $inactiveExhibitors = (clone $baseQuery)
@@ -42,8 +43,12 @@ class CommercialExhibitorController extends Controller
             ->whereDoesntHave('user')
             ->count();
 
-        $search = trim((string) $request->input('search', ''));
-        $status = $request->input('status', '');
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::in(['active', 'unactivated', 'inactive', 'no_access'])],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $status = $filters['status'] ?? '';
 
         $exhibitors = (clone $baseQuery)
             ->with(['user.latestInvitation', 'user.latestSentInvitation'])
@@ -60,7 +65,13 @@ class CommercialExhibitorController extends Controller
 
             ->when($status === 'active', function ($query) {
                 $query->whereHas('user', fn ($user) =>
-                    $user->where('is_active', true)
+                    $user->where('is_active', true)->whereNotNull('password')
+                );
+            })
+
+            ->when($status === 'unactivated', function ($query) {
+                $query->whereHas('user', fn ($user) =>
+                    $user->where('is_active', true)->whereNull('password')
                 );
             })
 
@@ -434,6 +445,12 @@ class CommercialExhibitorController extends Controller
                 'required', 'integer', 'min:0', 'max:100000',
             ],
 
+            // Same high validation ceiling as the existing badge-count field;
+            // this is a technical bound, not a commercial allowance.
+            'parking_badges_count' => [
+                'sometimes', 'integer', 'min:0', 'max:100000',
+            ],
+
             'logo' => [
                 'nullable',
                 'image',
@@ -444,8 +461,16 @@ class CommercialExhibitorController extends Controller
         ];
 
         $rules['is_sponsor'] = ['sometimes', 'boolean'];
+        $rules['allow_equipment_access'] = ['sometimes', 'boolean'];
 
-        return $request->validate($rules);
+        $validated = $request->validate($rules);
+        if ($creating) {
+            $validated['parking_badges_count'] = (int) ($validated['parking_badges_count'] ?? 0);
+        }
+        $validated['allow_equipment_access'] = ($validated['stand_type'] ?? null) === 'nu'
+            && $request->boolean('allow_equipment_access');
+
+        return $validated;
     }
 
     private function layoutData($commercial): array

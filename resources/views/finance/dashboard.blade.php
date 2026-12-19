@@ -51,7 +51,7 @@
                 <div class="rounded-2xl border border-white/15 bg-white/[.07] p-4 text-sm backdrop-blur-sm sm:min-w-72 sm:p-5">
                     <p class="font-extrabold text-white">REFRIGAIR EXPO 2027</p>
                     <p class="mt-1 text-blue-100">Du 2 au 4 février 2027</p>
-                    <p class="text-blue-100">OFEC Casablanca</p>
+                    <p class="text-blue-100">Casablanca</p>
                 </div>
             </div>
         </header>

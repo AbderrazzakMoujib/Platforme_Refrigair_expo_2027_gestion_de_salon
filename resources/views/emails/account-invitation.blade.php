@@ -35,7 +35,7 @@
                 <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Bonjour {{ $user->name }},</p>
                 @if ($role === 'exposant')
                     <h1 style="margin:0 0 16px;color:#0F2347;font-size:24px;line-height:1.3;">Votre espace exposant est prêt</h1>
-                    <p style="margin:0 0 16px;font-size:15px;line-height:1.7;">Votre espace exposant pour <strong>REFRIGAIR EXPO 2027</strong>, organisé du <strong>2 au 4 février 2027 à l'OFEC de Casablanca</strong>, a été créé. Cette plateforme vous permet de préparer et de suivre votre participation depuis un espace personnel sécurisé.</p>
+                    <p style="margin:0 0 16px;font-size:15px;line-height:1.7;">Votre espace exposant pour <strong>REFRIGAIR EXPO 2027</strong>, organisé du <strong>2 au 4 février 2027 à Casablanca</strong>, a été créé. Cette plateforme vous permet de préparer et de suivre votre participation depuis un espace personnel sécurisé.</p>
                     <h2 style="margin:24px 0 10px;color:#0F2347;font-size:17px;">Découvrez votre espace</h2>
                     <p style="margin:0 0 12px;font-size:14px;line-height:1.65;"><strong>Entreprise et stand.</strong> Consultez les informations de votre entreprise et de votre participation.</p>
                     <p style="margin:0 0 12px;font-size:14px;line-height:1.65;"><strong>Badges.</strong> Enregistrez votre équipe et suivez le quota attribué.</p>
@@ -78,7 +78,7 @@
         </tr>
         <tr>
             <td align="center" style="padding:18px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.6;color:#64748b;">
-                REFRIGAIR EXPO 2027 · OFEC Casablanca<br>
+                REFRIGAIR EXPO 2027 · Casablanca<br>
                 <a href="https://refrigairexpo.com" style="color:#2563EB;text-decoration:none;">Site officiel</a><br>
                 Si vous n'attendiez pas cette invitation, ignorez cet email. Aucun mot de passe n'est envoyé par email.
             </td>

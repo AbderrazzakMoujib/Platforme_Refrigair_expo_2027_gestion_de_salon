@@ -20,7 +20,7 @@ class CommercialController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+            'status' => ['nullable', Rule::in(['active', 'unactivated', 'inactive'])],
         ]);
 
         $base = User::query()
@@ -30,6 +30,7 @@ class CommercialController extends Controller
 
         $activeCommercials = (clone $base)
             ->where('is_active', true)
+            ->whereNotNull('password')
             ->count();
 
         $inactiveCommercials = (clone $base)
@@ -59,10 +60,13 @@ class CommercialController extends Controller
             )
             ->when(
                 !empty($filters['status']),
-                fn ($query) => $query->where(
-                    'is_active',
-                    $filters['status'] === 'active'
-                )
+                function ($query) use ($filters) {
+                    match ($filters['status']) {
+                        'active' => $query->where('is_active', true)->whereNotNull('password'),
+                        'unactivated' => $query->where('is_active', true)->whereNull('password'),
+                        'inactive' => $query->where('is_active', false),
+                    };
+                }
             )
             ->orderBy('name')
             ->paginate(10)

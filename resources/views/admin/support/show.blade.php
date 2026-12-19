@@ -1,6 +1,17 @@
 
 <x-admin.layout :admin="$admin" :admin-initials="$adminInitials">
 
+@php
+    $categoryLabel = [
+        'badges' => 'Badges',
+        'parking_badges' => 'Macarons de parking',
+        'stand' => 'Stand',
+        'equipment' => 'Équipements',
+        'account' => 'Compte exposant',
+        'other' => 'Autre',
+    ][$ticket->category] ?? 'Autre';
+@endphp
+
 <div class="mx-auto max-w-4xl space-y-6">
 
     <a href="{{ route('admin.support.index') }}"
@@ -21,6 +32,16 @@
         <p class="mt-1 text-sm text-slate-600">
             Commercial : {{ $ticket->commercial?->name }}
         </p>
+
+        <p class="mt-1 text-sm text-slate-600">
+            Catégorie : <span class="font-semibold text-[#0F2347]">{{ $categoryLabel }}</span>
+        </p>
+
+        @if ($ticket->category === 'other' && $ticket->other_subject)
+            <p class="mt-1 text-sm text-slate-600">
+                Précision : <span class="font-semibold text-[#0F2347]">{{ $ticket->other_subject }}</span>
+            </p>
+        @endif
 
         <p class="mt-2 text-sm font-bold text-blue-700">
             {{ $ticket->status_label }}

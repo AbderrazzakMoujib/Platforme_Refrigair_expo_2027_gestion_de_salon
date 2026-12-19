@@ -45,7 +45,7 @@ class ExhibitorController extends Controller
             ],
             'access' => [
                 'nullable',
-                'in:active,inactive,no_account',
+                'in:active,unactivated,inactive,no_account',
             ],
         ]);
 
@@ -137,10 +137,16 @@ class ExhibitorController extends Controller
             case 'active':
                 $query->whereHas(
                     'user',
-                    fn ($q) => $q->where(
-                        'is_active',
-                        true
-                    )
+                    fn ($q) => $q->where('is_active', true)
+                        ->whereNotNull('password')
+                );
+                break;
+
+            case 'unactivated':
+                $query->whereHas(
+                    'user',
+                    fn ($q) => $q->where('is_active', true)
+                        ->whereNull('password')
                 );
                 break;
 
@@ -186,6 +192,7 @@ class ExhibitorController extends Controller
             ->whereHas(
                 'user',
                 fn ($q) => $q->where('is_active', true)
+                    ->whereNotNull('password')
             )
             ->count();
 

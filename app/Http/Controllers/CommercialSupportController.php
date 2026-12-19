@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Exhibitor;
 use App\Models\SupportTicket;
 use App\Notifications\SupportTicketNotification;
 use Illuminate\Http\RedirectResponse;
@@ -137,6 +138,36 @@ class CommercialSupportController extends Controller
             'status',
             'Votre réponse a été envoyée.'
         );
+    }
+
+    public function updateParkingBadges(
+        Request $request,
+        SupportTicket $ticket
+    ): RedirectResponse {
+        $this->owned($request, $ticket);
+
+        $validated = $request->validate([
+            'parking_badges_count' => [
+                'required',
+                'integer',
+                'min:0',
+                'max:100000',
+            ],
+        ]);
+
+        DB::transaction(function () use ($request, $ticket, $validated): void {
+            $exhibitor = Exhibitor::query()
+                ->whereKey($ticket->exhibitor_id)
+                ->where('commercial_id', $request->user()->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $exhibitor->update([
+                'parking_badges_count' => (int) $validated['parking_badges_count'],
+            ]);
+        });
+
+        return back()->with('status', 'Le nombre de macarons de parking a été mis à jour.');
     }
 
     public function updateStatus(

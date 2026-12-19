@@ -67,7 +67,7 @@
 
     <img
         src="{{ asset('assets/images/refrig_air_expo_cover.jpg') }}"
-        alt="Refrigair Expo 2027 — Du 2 au 4 février 2027 à l'OFEC Casablanca"
+        alt="Refrigair Expo 2027 — Du 2 au 4 février 2027 à Casablanca"
         class="block h-auto w-full object-contain"
         loading="eager"
         decoding="async"
@@ -259,6 +259,14 @@
             </p>
         </div>
 
+    </div>
+
+    <div class="mx-6 mt-3 flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4">
+        <div>
+            <p class="text-xs font-medium text-slate-500">Macarons de parking attribués</p>
+            <p class="mt-1 text-xs text-slate-500">Distincts des badges d'accès au salon.</p>
+        </div>
+        <p class="text-2xl font-extrabold text-[#0F2347]">{{ (int) ($exhibitor->parking_badges_count ?? 0) }}</p>
     </div>
 
     {{-- IMAGE ILLUSTRATIVE --}}

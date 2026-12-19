@@ -50,7 +50,7 @@ abstract class SlotNotification extends Notification implements ShouldQueue
             ->greeting('Bonjour,')
             ->line('**Espace :** '.$slot->space->type->label())
             ->line('**Créneau :** '.$slot->full_label)
-            ->line('**Lieu :** OFEC Casablanca');
+            ->line('**Lieu :** Casablanca');
 
         if ($slot->title) {
             $mail->line('**Sujet :** '.$slot->title);

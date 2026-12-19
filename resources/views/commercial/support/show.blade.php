@@ -12,6 +12,7 @@
 
         $categories = [
             'badges' => 'Badges',
+            'parking_badges' => 'Macarons de parking',
             'stand' => 'Stand',
             'equipment' => 'Équipements',
             'account' => 'Compte exposant',
@@ -733,6 +734,57 @@
 
                 </section>
 
+                @if ($exhibitor)
+                    <!-- PARKING BADGES -->
+                    <section class="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm">
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700" aria-hidden="true">
+                                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M5 11V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5"/>
+                                    <path d="M3 11h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                                    <path d="M7 15h.01M12 15h.01M17 15h.01"/>
+                                </svg>
+                            </span>
+                            <div>
+                                <h2 class="font-extrabold text-[#0F2347]">Macarons de parking</h2>
+                                <p class="mt-1 text-xs leading-5 text-slate-500">Attribution pour le stationnement, distincte des badges d’accès au salon.</p>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 rounded-xl bg-slate-50 px-4 py-3">
+                            <p class="text-xs font-medium text-slate-500">Nombre actuellement attribué</p>
+                            <p class="mt-1 text-2xl font-extrabold text-[#0F2347]">{{ (int) ($exhibitor->parking_badges_count ?? 0) }}</p>
+                        </div>
+
+                        <form method="POST" action="{{ route('commercial.support.parking-badges', $ticket) }}" class="mt-4 space-y-3">
+                            @csrf
+                            @method('PATCH')
+
+                            <label for="support-parking-badges-count" class="block text-sm font-semibold text-slate-700">
+                                Modifier le nombre de macarons
+                            </label>
+                            <input
+                                id="support-parking-badges-count"
+                                type="number"
+                                name="parking_badges_count"
+                                min="0"
+                                max="100000"
+                                step="1"
+                                required
+                                value="{{ old('parking_badges_count', $exhibitor->parking_badges_count ?? 0) }}"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-[#0F2347] outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                            >
+                            @error('parking_badges_count')
+                                <p class="text-xs font-semibold text-red-600">{{ $message }}</p>
+                            @enderror
+
+                            <button type="submit" class="w-full rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700">
+                                Enregistrer les macarons
+                            </button>
+                        </form>
+                    </section>
+                @endif
+
                 <!-- TICKET DETAILS -->
                 <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 
@@ -800,6 +852,13 @@
                             </dd>
 
                         </div>
+
+                        @if ($ticket->category === 'other' && $ticket->other_subject)
+                            <div class="flex items-start justify-between gap-3 py-3">
+                                <dt class="text-slate-500">Précision</dt>
+                                <dd class="max-w-[65%] text-right font-semibold text-[#0F2347]">{{ $ticket->other_subject }}</dd>
+                            </div>
+                        @endif
 
                         <div class="flex items-start justify-between gap-3 py-3">
 

@@ -10,6 +10,7 @@
 
         $categories = [
             'badges' => 'Badges',
+            'parking_badges' => 'Macarons de parking',
             'stand' => 'Stand',
             'equipment' => 'Équipements',
             'account' => 'Mon compte',
@@ -716,6 +717,13 @@
                             </dd>
 
                         </div>
+
+                        @if ($ticket->category === 'other' && $ticket->other_subject)
+                            <div class="flex items-start justify-between gap-3 py-4">
+                                <dt class="text-slate-500">Précision</dt>
+                                <dd class="max-w-[65%] text-right font-semibold text-[#0F2347]">{{ $ticket->other_subject }}</dd>
+                            </div>
+                        @endif
 
                         <div class="flex items-start justify-between gap-3 py-4">
 

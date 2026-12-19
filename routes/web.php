@@ -414,6 +414,11 @@ Route::middleware(['auth', 'role:commercial'])->group(function (): void {
     [\App\Http\Controllers\CommercialSupportController::class, 'updateStatus']
     )->whereNumber('ticket')->name('commercial.support.status');
 
+    Route::patch(
+    '/commercial/assistance/{ticket}/macarons-parking',
+    [\App\Http\Controllers\CommercialSupportController::class, 'updateParkingBadges']
+    )->whereNumber('ticket')->name('commercial.support.parking-badges');
+
 
     Route::get('/commercial/notifications',
     [\App\Http\Controllers\AccountNotificationController::class, 'index']
