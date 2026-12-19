@@ -747,7 +747,7 @@
                 >
                     <div class="relative isolate overflow-hidden">
                         <img
-                            src="{{ asset('assets/images/Banner Refrigaire Sponsoring.jpeg') }}"
+                            src="{{ asset('assets/images/Banner Refrigaire Sponsoring.png') }}"
                             alt="Banni&egrave;re de sponsoring REFRIGAIR EXPO 2027"
                             class="block h-auto w-full transition duration-200 ease-out group-hover:brightness-95"
                             loading="eager"

@@ -2,7 +2,7 @@
     @php
         $nameParts = preg_split('/\s+/u', trim((string) auth()->user()->name), -1, PREG_SPLIT_NO_EMPTY);
         $firstName = $nameParts[0] ?? 'Responsable';
-        $heroImage = 'assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-afich_refrigair-expo_2027.jpeg';
+        $heroImage = 'assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-afich_refrigair-expo_2027.png';
     @endphp
 
     <section class="relative isolate mb-7 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2347] via-[#17396E] to-[#2563EB] px-6 py-7 text-white shadow-lg shadow-blue-950/15 sm:px-9 sm:py-9">

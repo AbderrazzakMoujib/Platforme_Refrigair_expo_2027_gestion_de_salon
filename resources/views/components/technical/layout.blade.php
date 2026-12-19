@@ -43,7 +43,7 @@
         <div class="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
             <p class="text-xs font-bold uppercase tracking-wider text-blue-200">Événement</p>
             <div class="relative mt-3 h-[76px] overflow-hidden rounded-xl border border-white/10 bg-[#102B58]">
-                <img src="{{ asset('assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-afich_refrigair-expo_2027.jpeg') }}" alt="" aria-hidden="true" class="size-full object-cover object-[center_28%] opacity-75">
+                <img src="{{ asset('assets/images/Refrigairexpo-February-2-4-2027-OFEC-Casablanca-Morocco-afich_refrigair-expo_2027.png') }}" alt="" aria-hidden="true" class="size-full object-cover object-[center_28%] opacity-75">
                 <div class="absolute inset-0 bg-gradient-to-r from-[#0F2347]/75 via-[#0F2347]/25 to-transparent"></div>
                 <span class="absolute bottom-2 left-3 rounded-full bg-white/15 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-white ring-1 ring-white/20">HVAC-R · Casablanca</span>
             </div>
