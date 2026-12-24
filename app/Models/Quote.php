@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Quote extends Model
 {
     protected $fillable = [
-        'order_id', 'status', 'amount_ht', 'tax_amount', 'amount_ttc', 'currency', 'accepted_document_id',
+        'order_id', 'status', 'amount_ht', 'tax_rate', 'tax_amount', 'amount_ttc', 'currency', 'accepted_document_id',
         'issued_by', 'issued_at', 'accepted_at', 'refused_at', 'decided_by', 'decided_at', 'decision_reason',
     ];
 
@@ -19,6 +19,7 @@ class Quote extends Model
         return [
             'status' => QuoteStatus::class,
             'amount_ht' => 'decimal:2',
+            'tax_rate' => 'decimal:2',
             'tax_amount' => 'decimal:2',
             'amount_ttc' => 'decimal:2',
             'issued_at' => 'datetime',

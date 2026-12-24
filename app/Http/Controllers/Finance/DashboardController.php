@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Finance;
 
 use App\Enums\QuoteStatus;
+use App\Enums\InvoiceStatus;
+use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Quote;
 use App\Models\QuoteEvent;
+use App\Models\Invoice;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -74,6 +77,14 @@ class DashboardController extends Controller
         ]);
 
         $firstName = collect(preg_split('/\s+/u', trim((string) $request->user()->name)) ?: [])->first() ?: $request->user()->name;
+        $invoiceCounts = [
+            'total' => Invoice::query()->count(),
+            'requested' => Invoice::query()->where('status', InvoiceStatus::Requested)->count(),
+            'approved' => Invoice::query()->where('status', InvoiceStatus::Approved)->count(),
+            'issued' => Invoice::query()->where('status', InvoiceStatus::Issued)->count(),
+            'unpaid' => Invoice::query()->where('status', InvoiceStatus::Issued)->whereDoesntHave('order.payment', fn ($query) => $query->where('status', PaymentStatus::Paid->value))->count(),
+            'paid' => Invoice::query()->whereHas('order.payment', fn ($query) => $query->where('status', PaymentStatus::Paid->value))->count(),
+        ];
 
         return view('finance.dashboard', [
             'user' => $request->user(),
@@ -82,6 +93,7 @@ class DashboardController extends Controller
             'pending' => $counts[QuoteStatus::Requested->value] ?? 0,
             'approved' => $counts[QuoteStatus::Approved->value] ?? 0,
             'issued' => $counts[QuoteStatus::Issued->value] ?? 0,
+            'invoiceCounts' => $invoiceCounts,
             'statusBreakdown' => $statusBreakdown,
             'donutStyle' => $donutStyle,
             'monthlyQuotes' => $monthlyQuotes,

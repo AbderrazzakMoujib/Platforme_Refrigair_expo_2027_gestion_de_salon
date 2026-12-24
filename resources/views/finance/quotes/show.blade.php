@@ -226,6 +226,18 @@
                         <p class="mt-3 whitespace-pre-line rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-5 text-slate-700"><strong>Commentaire :</strong> {{ $quote->decision_reason }}</p>
                     @endif
 
+                    @if (in_array($status, [\App\Enums\QuoteStatus::Approved, \App\Enums\QuoteStatus::RevisionRequested], true))
+                        <form method="POST" action="{{ route('finance.quotes.pricing', $quote) }}" class="mt-4 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 sm:grid-cols-2">@csrf
+                            <p class="text-sm font-extrabold text-[#0F2347] sm:col-span-2">Montants officiels contrôlés par Finance</p>
+                            <label class="text-sm font-semibold">Montant HT<input name="amount_ht" type="number" min="0.01" step="0.01" required value="{{ old('amount_ht', $quote->amount_ht) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                            <label class="text-sm font-semibold">TVA (%) · si confirmée<input name="tax_rate" type="number" min="0" max="100" step="0.01" value="{{ old('tax_rate', $quote->tax_rate) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                            <label class="text-sm font-semibold">Taxe / TVA officielle<input name="tax_amount" type="number" min="0" step="0.01" required value="{{ old('tax_amount', $quote->tax_amount) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                            <label class="text-sm font-semibold">Montant TTC<input name="amount_ttc" type="number" min="0.01" step="0.01" required value="{{ old('amount_ttc', $quote->amount_ttc) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                            <label class="text-sm font-semibold">Devise figée<select name="currency" class="mt-1 w-full rounded-lg border-slate-300"><option value="{{ $quote->currency }}" selected>{{ $quote->currency }}</option></select></label>
+                            <button class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white sm:col-span-2">Enregistrer les montants vérifiés</button>
+                        </form>
+                    @endif
+
                     @if ($status === \App\Enums\QuoteStatus::Requested)
                         <form method="POST" action="{{ route('finance.quotes.approve', $quote) }}" class="mt-5 space-y-3">
                             @csrf

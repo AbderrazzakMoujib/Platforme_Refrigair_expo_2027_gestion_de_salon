@@ -258,6 +258,21 @@ class QuoteController extends Controller
         );
     }
 
+    public function preparePricing(Request $request, Quote $quote, OrderService $orders): RedirectResponse
+    {
+        Gate::authorize('manage', $quote);
+        $data = $request->validate([
+            'amount_ht' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
+            'tax_rate' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'tax_amount' => ['required', 'numeric', 'decimal:0,2', 'gte:0'],
+            'amount_ttc' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
+            'currency' => ['required', 'in:MAD,EUR'],
+        ]);
+        $orders->prepareQuotePricing($quote, $request->user(), $data);
+
+        return back()->with('status', 'Montants du devis enregistrés depuis la tarification validée par Finance.');
+    }
+
     public function refuse(
         Request $request,
         Quote $quote,

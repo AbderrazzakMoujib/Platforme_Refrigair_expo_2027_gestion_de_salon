@@ -41,6 +41,12 @@
                 'file-pdf',
             ],
             [
+                'Demandes de facture',
+                'finance.invoices.index',
+                'finance.invoices.*',
+                'file-pdf',
+            ],
+            [
                 'Messagerie',
                 'finance.messages.index',
                 'finance.messages.*',

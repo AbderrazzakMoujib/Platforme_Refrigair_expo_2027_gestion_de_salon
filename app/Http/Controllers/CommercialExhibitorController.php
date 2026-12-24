@@ -162,7 +162,7 @@ class CommercialExhibitorController extends Controller
     ): View {
         $exhibitor = $this->ownedBy($request, $exhibitor);
 
-        $exhibitor->load(['user.latestInvitation', 'user.latestSentInvitation']);
+        $exhibitor->load(['user.latestInvitation', 'user.latestSentInvitation', 'orders.items', 'orders.quote', 'orders.invoice', 'orders.payment']);
         $exhibitor->loadCount('badges');
 
         return view('commercial.exhibitors.show', [

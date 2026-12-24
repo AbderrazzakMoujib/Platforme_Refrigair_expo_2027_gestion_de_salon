@@ -70,6 +70,12 @@
             'active' => request()->routeIs('commercial.support.*'),
         ],
         [
+            'label' => 'Suivi financier',
+            'icon' => 'file-pdf',
+            'route' => 'commercial.finance.index',
+            'active' => request()->routeIs('commercial.finance.*'),
+        ],
+        [
             'label' => 'Notifications',
             'icon' => 'bell',
             'route' => 'commercial.notifications.index',
@@ -99,6 +105,7 @@
         'commercial.salon-plan.index',
         'commercial.slots.index',
         'commercial.support.index',
+        'commercial.finance.index',
         'commercial.notifications.index',
         'commercial.profile.edit',
     ];

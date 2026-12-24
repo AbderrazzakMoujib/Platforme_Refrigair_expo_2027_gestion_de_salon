@@ -74,7 +74,7 @@ class ExhibitorCountryPricingTest extends TestCase
         );
     }
 
-    public function test_equipment_request_prices_are_calculated_on_server_and_quote_keeps_country_currency_snapshot(): void
+    public function test_equipment_invoice_request_preserves_mad_reference_without_inventing_tax_basis(): void
     {
         $commercial = User::factory()->create(['role' => 'commercial']);
         $exhibitorUser = User::factory()->create(['role' => 'exposant']);
@@ -115,13 +115,19 @@ class ExhibitorCountryPricingTest extends TestCase
         $this->assertSame('600.00', $equipmentRequest->total_amount);
 
         $equipmentRequest->update(['status' => 'approved']);
-        $order = app(OrderService::class)->requestForEquipment($exhibitorUser, $equipmentRequest, 'RC-123');
+        $order = app(OrderService::class)->requestForEquipment($exhibitorUser, $equipmentRequest, 'RC-123', 'invoice');
 
+        $this->assertSame('invoice', $order->request_type);
         $this->assertSame('MAD', $order->currency);
         $this->assertSame('MA', $order->pricing_snapshot['country_code']);
         $this->assertSame('MAD', $order->items->first()->source_snapshot['currency']);
         $this->assertSame('MA', $order->items->first()->source_snapshot['country_code']);
         $this->assertSame('300.00', $order->items->first()->source_snapshot['source_unit_amount']);
+        $this->assertNull($order->items->first()->source_snapshot['source_price_basis']);
+        $this->assertSame('requested', $order->invoice->status->value);
+        $this->assertNull($order->invoice->amount_ht);
+        $this->assertNull($order->invoice->tax_rate);
+        $this->assertNull($order->invoice->amount_ttc);
     }
 
     public function test_country_correction_is_audited_without_rewriting_existing_request_amounts(): void

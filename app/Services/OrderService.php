@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\QuoteStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\SlotStatus;
 use App\Mail\QuoteIssuedMail;
 use App\Models\EquipmentRequest;
 use App\Models\Exhibitor;
+use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Quote;
 use App\Models\QuoteDocument;
@@ -26,16 +28,18 @@ use Throwable;
 /** Builds quote requests from approved, server-owned source records. */
 class OrderService
 {
-    public function requestForSlot(User $user, Slot $slot, string $rcNumber): Order
+    public function requestForSlot(User $user, Slot $slot, string $rcNumber, string $requestType = 'quote'): Order
     {
-        return DB::transaction(function () use ($user, $slot, $rcNumber): Order {
+        $this->validateRequestType($requestType);
+
+        return DB::transaction(function () use ($user, $slot, $rcNumber, $requestType): Order {
             $locked = Slot::query()->with('space')->lockForUpdate()->findOrFail($slot->id);
             $exhibitor = $this->ownedExhibitor($user, (int) $locked->exhibitor_id, true);
-            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
 
             if ($locked->status !== SlotStatus::Reserved || $locked->exhibitor_id === null) {
                 throw ValidationException::withMessages(['slot' => 'Un devis est disponible uniquement pour une réservation confirmée.']);
             }
+            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
 
             $existing = Order::query()->whereHas('items', fn ($q) => $q->where('slot_id', $locked->id))->with('quote')->first();
             if ($existing) {
@@ -44,6 +48,7 @@ class OrderService
 
             $currency = $locked->price_currency ?: 'EUR';
             $countryCode = $locked->price_country_code;
+            $sourceUnitAmount = $this->referenceAmount($locked->price_excl_tax);
             $snapshot = [
                 'kind' => 'conference_slot',
                 'slot_id' => $locked->id,
@@ -52,11 +57,11 @@ class OrderService
                 'date' => $locked->date?->toDateString(),
                 'start_time' => $locked->start_time,
                 'end_time' => $locked->end_time,
-                'source_unit_amount' => $this->money($this->cents($locked->price_excl_tax)),
-                'source_price_basis' => 'ht',
+                'source_unit_amount' => $sourceUnitAmount,
+                'source_price_basis' => config('orders.price_basis.'.$currency),
                 'country_code' => $countryCode,
                 'currency' => $currency,
-                'price_snapshot' => $this->money($this->cents($locked->price_excl_tax)),
+                'price_snapshot' => $sourceUnitAmount,
             ];
 
             return $this->createRequest($user, $exhibitor, $rcNumber, $currency, [[
@@ -64,20 +69,25 @@ class OrderService
                 'description' => 'Réservation '.$locked->code,
                 'quantity' => 1,
                 'snapshot' => $snapshot,
-            ]], $countryCode);
+            ]], $countryCode, $requestType);
         });
     }
 
-    public function requestForEquipment(User $user, EquipmentRequest $request, string $rcNumber): Order
+    public function requestForEquipment(User $user, EquipmentRequest $request, string $rcNumber, string $requestType = 'quote'): Order
     {
-        return DB::transaction(function () use ($user, $request, $rcNumber): Order {
+        $this->validateRequestType($requestType);
+
+        return DB::transaction(function () use ($user, $request, $rcNumber, $requestType): Order {
             $locked = EquipmentRequest::query()->with('items')->lockForUpdate()->findOrFail($request->id);
             $exhibitor = $this->ownedExhibitor($user, (int) $locked->exhibitor_id, true);
-            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
 
             if ($locked->status !== 'approved' || $locked->items->isEmpty()) {
                 throw ValidationException::withMessages(['equipment_request' => 'Un devis est disponible uniquement pour une demande d’équipement validée.']);
             }
+
+            $allItemsHaveDisplayedPrice = $locked->items->every(fn ($item) => is_numeric($item->unit_price) && (float) $item->unit_price > 0);
+            $this->requireInvoiceForDisplayedPrice($requestType, $allItemsHaveDisplayedPrice);
+            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
 
             $existing = Order::query()
                 ->whereHas('items', fn ($q) => $q->whereIn('equipment_request_item_id', $locked->items->modelKeys()))
@@ -101,13 +111,48 @@ class OrderService
                     'name' => $item->equipment_name,
                     'quantity' => (int) $item->quantity,
                     'country_code' => $countryCode,
-                    'source_unit_amount' => $this->money($this->cents($item->unit_price)),
+                    'source_unit_amount' => $this->referenceAmount($item->unit_price),
                     'source_price_basis' => $currency === 'MAD' ? config('orders.price_basis.MAD') : config('orders.price_basis.EUR'),
                     'currency' => $currency,
                 ],
             ])->all();
 
-            return $this->createRequest($user, $exhibitor, $rcNumber, $currency, $lines, $countryCode);
+            return $this->createRequest($user, $exhibitor, $rcNumber, $currency, $lines, $countryCode, $requestType);
+        });
+    }
+
+    public function requestInvoiceFromAcceptedQuote(Quote $quote, User $user): Invoice
+    {
+        return DB::transaction(function () use ($quote, $user): Invoice {
+            $locked = Quote::query()->with('order.exhibitor')->lockForUpdate()->findOrFail($quote->id);
+            abort_unless($user->is_active && $user->role?->value === 'exposant'
+                && $locked->order->exhibitor?->user_id === $user->id, 403);
+            abort_unless($locked->status === QuoteStatus::Accepted, 409, 'Seul un devis accepté peut faire l’objet d’une demande de facture.');
+
+            $existing = Invoice::query()->where('order_id', $locked->order_id)->first();
+            if ($existing) {
+                return $existing;
+            }
+
+            $invoice = Invoice::query()->create([
+                'order_id' => $locked->order_id,
+                'quote_id' => $locked->id,
+                'status' => InvoiceStatus::Requested,
+                'amount_ht' => $locked->amount_ht,
+                'tax_rate' => $locked->tax_rate,
+                'tax_amount' => $locked->tax_amount,
+                'amount_ttc' => $locked->amount_ttc,
+                'currency' => $locked->currency,
+            ]);
+            $invoice->events()->create([
+                'actor_id' => $user->id,
+                'event' => 'invoice_requested_from_quote',
+                'metadata' => ['quote_id' => $locked->id],
+            ]);
+            $this->notifyInvoiceFinance($invoice, 'invoice_requested', 'Une demande de facture liée à un devis accepté est à examiner.');
+            $this->notifyInvoiceCommercial($invoice, 'invoice_requested_from_quote', 'Un exposant de votre portefeuille demande une facture pour un devis accepté.');
+
+            return $invoice;
         });
     }
 
@@ -126,6 +171,52 @@ class OrderService
             ]);
             $locked->events()->create(['actor_id' => $actor->id, 'event' => 'approved', 'reason' => $reason]);
             $this->notifyExhibitor($locked, 'quote_approved', 'Votre demande de devis a été prise en charge.');
+            $this->notifyCommercial($locked->order, 'quote_approved', 'Une demande de devis d’un exposant de votre portefeuille a été prise en charge.');
+
+            return $locked->fresh(['order', 'events']);
+        });
+    }
+
+    public function prepareQuotePricing(Quote $quote, User $actor, array $amounts): Quote
+    {
+        $this->assertFinanceOrAdmin($actor);
+
+        return DB::transaction(function () use ($quote, $actor, $amounts): Quote {
+            $locked = Quote::query()->with('order')->lockForUpdate()->findOrFail($quote->id);
+            abort_unless(in_array($locked->status, [QuoteStatus::Approved, QuoteStatus::RevisionRequested], true), 409, 'La demande doit être prise en charge avant la préparation des montants.');
+            abort_unless(($amounts['currency'] ?? null) === $locked->currency, 422, 'La devise du devis est figée et ne peut pas être convertie.');
+
+            $ht = $this->cents($amounts['amount_ht']);
+            $tax = $this->cents($amounts['tax_amount']);
+            $ttc = $this->cents($amounts['amount_ttc']);
+            if ($ht <= 0 || $tax < 0 || $ttc <= 0 || $ht + $tax !== $ttc) {
+                throw ValidationException::withMessages(['amount_ttc' => 'Le total TTC doit être égal au montant HT plus la taxe saisie.']);
+            }
+
+            $locked->update([
+                'amount_ht' => $amounts['amount_ht'],
+                'tax_rate' => $amounts['tax_rate'] ?? null,
+                'tax_amount' => $amounts['tax_amount'],
+                'amount_ttc' => $amounts['amount_ttc'],
+            ]);
+            $locked->order->update([
+                'subtotal_ht' => $amounts['amount_ht'],
+                'tax_rate' => $amounts['tax_rate'] ?? null,
+                'tax_amount' => $amounts['tax_amount'],
+                'total_ttc' => $amounts['amount_ttc'],
+                'pricing_snapshot' => array_merge($locked->order->pricing_snapshot ?? [], [
+                    'status' => 'finance_confirmed', 'confirmed_by' => $actor->id,
+                    'confirmed_at' => now()->toIso8601String(), 'currency' => $locked->currency,
+                    'amount_ht' => $amounts['amount_ht'], 'tax_rate' => $amounts['tax_rate'] ?? null,
+                    'tax_amount' => $amounts['tax_amount'], 'amount_ttc' => $amounts['amount_ttc'],
+                ]),
+            ]);
+            $locked->events()->create([
+                'actor_id' => $actor->id,
+                'event' => 'pricing_prepared',
+                'metadata' => ['currency' => $locked->currency, 'amount_ht' => $amounts['amount_ht'], 'tax_rate' => $amounts['tax_rate'] ?? null, 'tax_amount' => $amounts['tax_amount'], 'amount_ttc' => $amounts['amount_ttc']],
+            ]);
+            $this->notifyCommercial($locked->order, 'quote_pricing_prepared', 'Les montants d’un devis de votre portefeuille ont été préparés par Finance.');
 
             return $locked->fresh(['order', 'events']);
         });
@@ -148,6 +239,7 @@ class OrderService
             $locked->order()->update(['status' => OrderStatus::Cancelled]);
             $locked->events()->create(['actor_id' => $actor->id, 'event' => 'refused', 'reason' => $reason]);
             $this->notifyExhibitor($locked, 'quote_refused', 'Votre demande de devis a été refusée.');
+            $this->notifyCommercial($locked->order, 'quote_refused', 'Une demande de devis d’un exposant de votre portefeuille a été refusée.');
 
             return $locked->fresh(['order', 'events']);
         });
@@ -217,18 +309,20 @@ class OrderService
                 'metadata' => ['version' => $document->version, 'sent_to' => $recipient->email],
             ]);
             $this->notifyExhibitor($locked, 'quote_issued', 'Un devis PDF officiel est disponible dans votre espace.');
+            $this->notifyCommercial($locked->order, 'quote_issued', 'Un devis a été transmis à un exposant de votre portefeuille.');
 
             return $document->fresh();
         });
     }
 
-    private function createRequest(User $user, Exhibitor $exhibitor, string $rcNumber, string $currency, array $lines, ?string $countryCode = null): Order
+    private function createRequest(User $user, Exhibitor $exhibitor, string $rcNumber, string $currency, array $lines, ?string $countryCode = null, string $requestType = 'quote'): Order
     {
         $order = Order::query()->create([
             'order_number' => 'RE-'.Str::upper(Str::random(12)),
             'idempotency_key' => (string) Str::uuid(),
             'exhibitor_id' => $exhibitor->id,
             'exhibitor_rc_snapshot' => $rcNumber,
+            'request_type' => $requestType,
             'status' => OrderStatus::Pending,
             'currency' => $currency,
             'subtotal_ht' => null,
@@ -257,21 +351,44 @@ class OrderService
             ]);
         }
 
-        $quote = $order->quote()->create([
-            'status' => QuoteStatus::Requested,
-            'amount_ht' => null,
-            'tax_amount' => null,
-            'amount_ttc' => null,
-            'currency' => $currency,
-        ]);
-        $quote->events()->create([
-            'actor_id' => $user->id,
-            'event' => 'requested',
-            'metadata' => ['order_number' => $order->order_number, 'currency' => $currency],
-        ]);
-        $this->notifyFinance('quote_requested', 'Une nouvelle demande de devis est à examiner.', $quote);
+        if ($requestType === 'quote') {
+            $quote = $order->quote()->create([
+                'status' => QuoteStatus::Requested,
+                'amount_ht' => null,
+                'tax_amount' => null,
+                'amount_ttc' => null,
+                'currency' => $currency,
+            ]);
+            $quote->events()->create([
+                'actor_id' => $user->id,
+                'event' => 'requested',
+                'metadata' => ['order_number' => $order->order_number, 'currency' => $currency],
+            ]);
+            $this->notifyFinance('quote_requested', 'Une nouvelle demande de devis est à examiner.', $quote);
+            $this->notifyCommercial($order, 'quote_requested', 'Un exposant de votre portefeuille a transmis une demande de devis.');
+        } else {
+            $invoice = $order->invoice()->create([
+                'status' => InvoiceStatus::Requested,
+                'currency' => $currency,
+            ]);
+            $invoice->events()->create([
+                'actor_id' => $user->id,
+                'event' => 'invoice_requested',
+                'metadata' => ['order_number' => $order->order_number, 'currency' => $currency],
+            ]);
+            $this->notifyInvoiceFinance($invoice, 'invoice_requested', 'Une nouvelle demande de facture est à examiner.');
+            $this->notifyInvoiceCommercial($invoice, 'invoice_requested', 'Un exposant de votre portefeuille a transmis une demande de facture.');
+        }
 
-        return $order->load(['items', 'quote', 'payment']);
+        return $order->load(['items', 'quote', 'invoice', 'payment']);
+    }
+
+    private function notifyInvoiceFinance(Invoice $invoice, string $event, string $message): void
+    {
+        $users = User::query()->where('is_active', true)->where('role', 'finance')->get();
+        if ($users->isNotEmpty()) {
+            Notification::send($users, new \App\Notifications\InvoiceWorkflowNotification($event, $message, $invoice->id));
+        }
     }
 
     private function ownedExhibitor(User $user, int $exhibitorId, bool $lock = false): Exhibitor
@@ -318,6 +435,7 @@ class OrderService
             $locked->update(['status' => QuoteStatus::Accepted, 'accepted_document_id' => $document->id, 'accepted_at' => now()]);
             $locked->events()->create(['actor_id' => $exhibitor->id, 'event' => 'accepted', 'quote_document_id' => $document->id]);
             $this->notifyFinance('quote_accepted', 'Un exposant a accepté un devis.', $locked);
+            $this->notifyCommercial($locked->order, 'quote_accepted', 'Un exposant de votre portefeuille a accepté un devis.');
 
             return $locked->fresh(['order', 'acceptedDocument', 'events']);
         });
@@ -335,6 +453,7 @@ class OrderService
             $locked->update(['status' => QuoteStatus::RevisionRequested]);
             $locked->events()->create(['actor_id' => $exhibitor->id, 'event' => 'revision_requested', 'reason' => trim($body)]);
             $this->notifyFinance('quote_revision_requested', 'Un exposant demande une correction de devis.', $locked);
+            $this->notifyCommercial($locked->order, 'quote_revision_requested', 'Un exposant de votre portefeuille a demandé une correction de devis.');
 
             return $message;
         });
@@ -369,6 +488,22 @@ class OrderService
         }
     }
 
+    private function notifyCommercial(Order $order, string $event, string $message): void
+    {
+        $commercial = $order->exhibitor()->with('commercial')->first()?->commercial;
+        if ($commercial?->is_active) {
+            $commercial->notify(new \App\Notifications\QuoteWorkflowNotification($event, $message, (int) $order->quote()->value('id')));
+        }
+    }
+
+    private function notifyInvoiceCommercial(Invoice $invoice, string $event, string $message): void
+    {
+        $commercial = $invoice->order()->with('exhibitor.commercial')->first()?->exhibitor?->commercial;
+        if ($commercial?->is_active) {
+            $commercial->notify(new \App\Notifications\InvoiceWorkflowNotification($event, $message, $invoice->id));
+        }
+    }
+
     private function cents(string|int|float $amount): int
     {
         return (int) round(((float) $amount) * 100);
@@ -377,5 +512,31 @@ class OrderService
     private function money(int $cents): string
     {
         return number_format($cents / 100, 2, '.', '');
+    }
+
+    /** Preserve the displayed source tariff without assigning an unknown tax basis. */
+    private function referenceAmount(mixed $amount): ?string
+    {
+        if (! is_numeric($amount) || (float) $amount <= 0) {
+            return null;
+        }
+
+        return $this->money($this->cents($amount));
+    }
+
+    private function validateRequestType(string $requestType): void
+    {
+        if (! in_array($requestType, ['quote', 'invoice'], true)) {
+            throw ValidationException::withMessages(['request_type' => 'Choisissez un devis ou une facture.']);
+        }
+    }
+
+    private function requireInvoiceForDisplayedPrice(string $requestType, bool $hasDisplayedPrice): void
+    {
+        if ($hasDisplayedPrice && $requestType !== 'invoice') {
+            throw ValidationException::withMessages([
+                'request_type' => 'Un prix est affiché pour cette prestation. Choisissez « Demander une facture »; Finance confirmera ensuite sa base fiscale et les montants définitifs.',
+            ]);
+        }
     }
 }

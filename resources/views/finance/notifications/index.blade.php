@@ -6,6 +6,7 @@
             ['unread', 'Non lues', 'bell'],
             ['demandes', 'Demandes', 'inbox'],
             ['devis', 'Devis', 'file-pdf'],
+            ['factures', 'Factures', 'file-pdf'],
             ['messages', 'Messages', 'message-square'],
         ];
 
@@ -45,6 +46,11 @@
                 'message-square',
                 'bg-blue-50 text-blue-700',
             ],
+            'invoice_requested' => ['Demande de facture', 'file-pdf', 'bg-indigo-50 text-indigo-700'],
+            'invoice_approved' => ['Montants de facture validés', 'check-circle', 'bg-blue-50 text-blue-700'],
+            'invoice_refused' => ['Demande de facture refusée', 'x-circle', 'bg-rose-50 text-rose-700'],
+            'invoice_issued' => ['Facture officielle envoyée', 'file-pdf', 'bg-emerald-50 text-emerald-700'],
+            'invoice_payment_confirmed' => ['Paiement de facture confirmé', 'check-circle', 'bg-emerald-50 text-emerald-700'],
         ];
 
         $groups = $notifications->getCollection()

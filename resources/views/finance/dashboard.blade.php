@@ -70,6 +70,10 @@
                 </article>
             @endforeach
         </section>
+        <section class="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="invoice-dashboard-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-wide text-indigo-700">Suivi des factures</p><h2 id="invoice-dashboard-heading" class="mt-1 text-lg font-extrabold text-[#0F2347]">Demandes, émissions et règlements</h2></div><a href="{{ route('finance.invoices.index') }}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700">Gérer les factures</a></div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">@foreach(['total' => 'Demandes de facture', 'requested' => 'À examiner', 'approved' => 'En préparation', 'unpaid' => 'À payer', 'paid' => 'Payées'] as $key => $label)<div class="rounded-xl bg-slate-50 p-4"><p class="text-xs font-bold text-slate-500">{{ $label }}</p><p class="mt-2 text-2xl font-black text-[#0F2347]">{{ $invoiceCounts[$key] }}</p></div>@endforeach</div>
+        </section>
 
 
 <section class="grid gap-4 md:grid-cols-3">

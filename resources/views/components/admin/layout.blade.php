@@ -111,6 +111,12 @@
                     'active' => request()->routeIs('admin.quotes.*'),
                 ],
                 [
+                    'label' => 'Factures & paiements',
+                    'icon' => 'file-pdf',
+                    'route' => 'admin.invoices.index',
+                    'active' => request()->routeIs('admin.invoices.*'),
+                ],
+                [
                     'label' => 'Badges',
                     'icon' => 'badge',
                     'route' => 'admin.badges.index',

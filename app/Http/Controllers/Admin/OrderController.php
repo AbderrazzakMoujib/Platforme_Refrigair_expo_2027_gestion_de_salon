@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Quote;
+use App\Models\Invoice;
 use App\Services\OrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,6 +55,38 @@ class OrderController extends Controller
         ]);
     }
 
+    public function invoices(Request $request): View
+    {
+        $filters = $request->validate([
+            'status' => ['nullable', 'in:requested,approved,issued,refused,paid,unpaid'],
+            'search' => ['nullable', 'string', 'max:150'],
+        ]);
+        $query = Invoice::query()->with(['order.exhibitor:id,company_name,email,commercial_id', 'order.items', 'order.payment', 'events']);
+        if (filled($filters['status'] ?? null)) {
+            if ($filters['status'] === 'paid') {
+                $query->whereHas('order.payment', fn ($payment) => $payment->where('status', 'paid'));
+            } elseif ($filters['status'] === 'unpaid') {
+                $query->where('status', 'issued')->whereDoesntHave('order.payment', fn ($payment) => $payment->where('status', 'paid'));
+            } else {
+                $query->where('status', $filters['status']);
+            }
+        }
+        if (filled($filters['search'] ?? null)) {
+            $term = trim($filters['search']);
+            $query->where(function ($query) use ($term): void {
+                $query->where('invoice_number', 'like', "%{$term}%")
+                    ->orWhereHas('order', fn ($order) => $order->where('order_number', 'like', "%{$term}%")
+                        ->orWhereHas('exhibitor', fn ($exhibitor) => $exhibitor->where('company_name', 'like', "%{$term}%")));
+            });
+        }
+
+        return view('admin.quotes.invoices', [
+            ...$this->layoutData($request),
+            'invoices' => $query->latest()->paginate(20)->withQueryString(),
+            'filters' => $filters,
+        ]);
+    }
+
     public function show(Request $request, Quote $quote): View
     {
         Gate::authorize('manage', $quote);
@@ -82,6 +115,21 @@ class OrderController extends Controller
         $orders->approve($quote, $request->user(), $data['reason'] ?? null);
 
         return back()->with('status', 'Demande de devis approuvée. Vous pouvez maintenant préparer le document.');
+    }
+
+    public function preparePricing(Request $request, Quote $quote, OrderService $orders): RedirectResponse
+    {
+        Gate::authorize('manage', $quote);
+        $data = $request->validate([
+            'amount_ht' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
+            'tax_rate' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'tax_amount' => ['required', 'numeric', 'decimal:0,2', 'gte:0'],
+            'amount_ttc' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
+            'currency' => ['required', 'in:MAD,EUR'],
+        ]);
+        $orders->prepareQuotePricing($quote, $request->user(), $data);
+
+        return back()->with('status', 'Montants du devis enregistrés.');
     }
 
     public function refuse(Request $request, Quote $quote, OrderService $orders): RedirectResponse

@@ -142,6 +142,29 @@ class AccountNotificationController extends Controller
             $this->routePrefix($request) . '.index'
         );
 
+        if ($user->role === UserRole::Exposant && ($data['type'] ?? null) === 'invoice_issued') {
+            $invoiceId = $data['invoice_id'] ?? null;
+            $exhibitor = $user->exhibitorProfile()->first();
+
+            if (! $exhibitor || ! is_scalar($invoiceId) || ! ctype_digit((string) $invoiceId) || (int) $invoiceId < 1) {
+                return redirect()->to($fallback);
+            }
+
+            $ownsIssuedInvoice = \App\Models\Invoice::query()
+                ->whereKey((int) $invoiceId)
+                ->where('status', \App\Enums\InvoiceStatus::Issued->value)
+                ->whereHas('order', fn ($query) => $query->where('exhibitor_id', $exhibitor->id))
+                ->whereHas('sentDocuments')
+                ->exists();
+
+            if (! $ownsIssuedInvoice) {
+                return redirect()->to($fallback);
+            }
+
+            return redirect()->route('exhibitor.quotes.index', ['invoice' => (int) $invoiceId])
+                ->withFragment('invoice-'.(int) $invoiceId);
+        }
+
         if (
             in_array($data['type'] ?? null, ['sponsorship_request', 'sponsorship_status_updated'], true)
             && is_scalar($data['sponsorship_request_id'] ?? null)
@@ -169,10 +192,8 @@ class AccountNotificationController extends Controller
             return redirect()->route($route, $sponsorshipRequestId);
         }
 
-        // Notifications dyal devis Finance
-if (
-    $user->role === UserRole::Exposant
-    && in_array($data['type'] ?? null, [
+        // Les notifications financières ouvrent une liste limitée au portefeuille du Commercial.
+        if (in_array($data['type'] ?? null, [
         'quote_requested',
         'quote_approved',
         'quote_refused',
@@ -180,34 +201,46 @@ if (
         'quote_message',
         'quote_revision_requested',
         'quote_accepted',
-    ], true)
-) {
-    $quoteId = $data['quote_id'] ?? null;
+        'quote_pricing_prepared',
+        'invoice_requested',
+        'invoice_requested_from_quote',
+        'invoice_approved',
+        'invoice_refused',
+        'invoice_issued',
+        'invoice_payment_confirmed',
+    ], true)) {
+            if ($user->role === UserRole::Commercial) {
+                $quoteId = $data['quote_id'] ?? null;
+                $invoiceId = $data['invoice_id'] ?? null;
+                $belongsToPortfolio = false;
 
-if (
-    is_scalar($quoteId)
-    && ctype_digit((string) $quoteId)
-    && (int) $quoteId > 0
-) {
-    $exhibitor = $user->exhibitorProfile()->first();
+                if (is_scalar($quoteId) && ctype_digit((string) $quoteId) && (int) $quoteId > 0) {
+                    $belongsToPortfolio = \App\Models\Quote::query()->whereKey((int) $quoteId)
+                        ->whereHas('order.exhibitor', fn ($query) => $query->where('commercial_id', $user->id))->exists();
+                } elseif (is_scalar($invoiceId) && ctype_digit((string) $invoiceId) && (int) $invoiceId > 0) {
+                    $belongsToPortfolio = \App\Models\Invoice::query()->whereKey((int) $invoiceId)
+                        ->whereHas('order.exhibitor', fn ($query) => $query->where('commercial_id', $user->id))->exists();
+                }
 
-    $ownsQuote = $exhibitor
-        && \App\Models\Quote::query()
-            ->whereKey((int) $quoteId)
-            ->whereHas('order', fn ($q) =>
-                $q->where('exhibitor_id', $exhibitor->id)
-            )
-            ->exists();
+                return $belongsToPortfolio
+                    ? redirect()->route('commercial.finance.index')
+                    : redirect()->to($fallback);
+            }
 
-    if ($ownsQuote) {
-        return redirect()->route('exhibitor.messages.index', [
-            'quote' => (int) $quoteId,
-        ]);
-    }
-}
+            if ($user->role === UserRole::Exposant) {
+                $quoteId = $data['quote_id'] ?? null;
+                if (is_scalar($quoteId) && ctype_digit((string) $quoteId) && (int) $quoteId > 0) {
+                    $exhibitor = $user->exhibitorProfile()->first();
+                    $ownsQuote = $exhibitor && \App\Models\Quote::query()->whereKey((int) $quoteId)
+                        ->whereHas('order', fn ($query) => $query->where('exhibitor_id', $exhibitor->id))->exists();
+                    if ($ownsQuote) {
+                        return redirect()->route('exhibitor.messages.index', ['quote' => (int) $quoteId]);
+                    }
+                }
 
-return redirect()->route('exhibitor.quotes.index');
-}
+                return redirect()->route('exhibitor.quotes.index');
+            }
+        }
 
         // Collaboration notifications may only open the current Exhibitor's booking.
         if (

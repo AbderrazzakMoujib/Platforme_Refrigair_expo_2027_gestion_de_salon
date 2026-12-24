@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Order extends Model
 {
     protected $fillable = [
-        'order_number', 'idempotency_key', 'exhibitor_id', 'exhibitor_rc_snapshot', 'status', 'currency',
+        'order_number', 'idempotency_key', 'exhibitor_id', 'exhibitor_rc_snapshot', 'request_type', 'status', 'currency',
         'subtotal_ht', 'tax_rate', 'tax_amount', 'total_ttc', 'pricing_snapshot',
     ];
 
@@ -45,5 +45,10 @@ class Order extends Model
     public function quote(): HasOne
     {
         return $this->hasOne(Quote::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(Invoice::class);
     }
 }

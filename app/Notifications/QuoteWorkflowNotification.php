@@ -22,16 +22,18 @@ class QuoteWorkflowNotification extends Notification
 
     public function toDatabase(object $notifiable): array
     {
-        $route = $notifiable->role?->value === 'finance' ? 'finance.quotes.show' : 'exhibitor.quotes.index';
-
+        $role = $notifiable->role?->value;
         $isFinance = $notifiable->role?->value === 'finance';
+        $isCommercial = $role === 'commercial';
 
         return [
             'type' => $this->event,
-            'title' => $isFinance ? 'Activité du service Finance' : 'Mise à jour de votre demande de devis',
+            'title' => $isFinance ? 'Activité du service Finance' : ($isCommercial ? 'Suivi financier d’un exposant' : 'Mise à jour de votre demande de devis'),
             'message' => $this->message,
             'quote_id' => $this->quoteId,
-            'url' => route($route, $route === 'finance.quotes.show' ? $this->quoteId : []),
+            'url' => $isFinance
+                ? route('finance.quotes.show', $this->quoteId)
+                : ($isCommercial ? route('commercial.finance.index') : route('exhibitor.quotes.index')),
         ];
     }
 }

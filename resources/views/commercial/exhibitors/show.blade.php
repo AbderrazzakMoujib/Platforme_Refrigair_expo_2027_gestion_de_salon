@@ -531,6 +531,28 @@
 
         </section>
 
+        <section class="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm" aria-labelledby="financial-followup-heading">
+            <div class="border-b border-indigo-100 bg-indigo-50/60 px-5 py-4 sm:px-6">
+                <h2 id="financial-followup-heading" class="font-extrabold text-[#0F2347]">Suivi financier</h2>
+                <p class="mt-1 text-xs text-slate-600">Consultation uniquement · les décisions et opérations restent réservées à Finance.</p>
+            </div>
+            <div class="divide-y divide-slate-100">
+                @forelse ($exhibitor->orders->sortByDesc('created_at')->take(5) as $order)
+                    <div class="grid gap-2 px-5 py-4 text-sm sm:grid-cols-[1fr_auto] sm:items-center sm:px-6">
+                        <div><p class="font-bold text-[#0F2347]">{{ $order->order_number }} · {{ $order->request_type === 'invoice' ? 'Facture demandée' : 'Devis demandé' }}</p><p class="mt-1 text-xs text-slate-500">{{ $order->created_at?->format('d/m/Y') }} · {{ $order->items->pluck('description')->join(', ') }}</p></div>
+                        <div class="text-xs font-semibold text-slate-600 sm:text-right">
+                            @if ($order->quote)<p>Devis : {{ ['requested' => 'en attente', 'approved' => 'en préparation', 'issued' => 'envoyé', 'accepted' => 'accepté', 'revision_requested' => 'correction demandée', 'refused' => 'refusé'][$order->quote->status->value] ?? $order->quote->status->value }}</p>@endif
+                            @if ($order->invoice)<p>Facture : {{ ['requested' => 'à examiner', 'approved' => 'montants validés', 'issued' => 'émise', 'refused' => 'refusée'][$order->invoice->status->value] ?? $order->invoice->status->value }}</p><p>Paiement : {{ $order->payment?->status?->value === 'paid' ? 'confirmé' : ($order->invoice->status->value === 'issued' ? 'à payer' : 'non émis') }}</p>@endif
+                            @if (! $order->quote && ! $order->invoice)<p>Demande reçue · suivi Finance</p>@endif
+                        </div>
+                    </div>
+                @empty
+                    <p class="px-5 py-6 text-sm text-slate-500">Aucune demande financière enregistrée pour cet exposant.</p>
+                @endforelse
+            </div>
+            <div class="border-t border-slate-100 px-5 py-3 sm:px-6"><a href="{{ route('commercial.finance.index', ['search' => $exhibitor->company_name]) }}" class="text-sm font-bold text-blue-700 hover:text-blue-900">Ouvrir le suivi financier →</a></div>
+        </section>
+
         <footer class="border-t border-slate-200 py-4 text-center text-xs text-slate-400">
             © 2027 Refrigair Expo — Espace Commercial
         </footer>

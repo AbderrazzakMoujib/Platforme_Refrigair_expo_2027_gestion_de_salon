@@ -582,6 +582,17 @@
                         Traiter les demandes
                     </a>
 
+                    <a
+                        href="{{ route('commercial.finance.index') }}"
+                        class="flex min-h-32 flex-col items-center justify-center gap-3 rounded-xl bg-indigo-50 p-3 text-center text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                    >
+                        <span class="grid size-12 place-items-center rounded-xl bg-indigo-100 text-indigo-600">
+                            <x-admin.icon name="file-pdf" class="size-6" />
+                        </span>
+
+                        Suivi devis, factures et paiements
+                    </a>
+
                 </div>
 
             </article>

@@ -15,7 +15,7 @@ class NotificationController extends Controller
         $filter = $request->query('filter', 'all');
 
         if (! in_array($filter, [
-            'all', 'unread', 'demandes', 'devis', 'messages',
+            'all', 'unread', 'demandes', 'devis', 'factures', 'messages',
         ], true)) {
             $filter = 'all';
         }
@@ -30,9 +30,13 @@ class NotificationController extends Controller
                 'quote_issued',
                 'quote_accepted',
                 'quote_revision_requested',
+                'quote_pricing_prepared',
             ],
             'messages' => [
                 'quote_message',
+            ],
+            'factures' => [
+                'invoice_requested', 'invoice_requested_from_quote', 'invoice_approved', 'invoice_refused', 'invoice_issued', 'invoice_payment_confirmed',
             ],
         ];
 
@@ -61,6 +65,9 @@ class NotificationController extends Controller
                 ->count(),
             'messages' => $user->notifications()
                 ->whereIn('data->type', $types['messages'])
+                ->count(),
+            'factures' => $user->notifications()
+                ->whereIn('data->type', $types['factures'])
                 ->count(),
         ];
 
@@ -95,6 +102,14 @@ class NotificationController extends Controller
                     'finance.quotes.show',
                     $quote
                 );
+            }
+        }
+
+        $invoiceId = $item->data['invoice_id'] ?? null;
+        if (is_scalar($invoiceId) && ctype_digit((string) $invoiceId)) {
+            $invoice = \App\Models\Invoice::query()->find((int) $invoiceId);
+            if ($invoice) {
+                return redirect()->route('finance.invoices.show', $invoice);
             }
         }
 
