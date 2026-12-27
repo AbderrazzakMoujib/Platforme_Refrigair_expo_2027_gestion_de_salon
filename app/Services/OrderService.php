@@ -6,9 +6,9 @@ use App\Enums\OrderStatus;
 use App\Enums\QuoteStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\SlotStatus;
-use App\Mail\QuoteIssuedMail;
 use App\Models\EquipmentRequest;
 use App\Models\Exhibitor;
+use App\Models\FinanceMailOutbox;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Quote;
@@ -16,9 +16,9 @@ use App\Models\QuoteDocument;
 use App\Models\QuoteMessage;
 use App\Models\Slot;
 use App\Models\User;
+use App\Support\ConfirmedFinancialAmounts;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -186,12 +186,12 @@ class OrderService
             abort_unless(in_array($locked->status, [QuoteStatus::Approved, QuoteStatus::RevisionRequested], true), 409, 'La demande doit être prise en charge avant la préparation des montants.');
             abort_unless(($amounts['currency'] ?? null) === $locked->currency, 422, 'La devise du devis est figée et ne peut pas être convertie.');
 
-            $ht = $this->cents($amounts['amount_ht']);
-            $tax = $this->cents($amounts['tax_amount']);
-            $ttc = $this->cents($amounts['amount_ttc']);
-            if ($ht <= 0 || $tax < 0 || $ttc <= 0 || $ht + $tax !== $ttc) {
-                throw ValidationException::withMessages(['amount_ttc' => 'Le total TTC doit être égal au montant HT plus la taxe saisie.']);
-            }
+            ConfirmedFinancialAmounts::assertConsistent(
+                $amounts['amount_ht'],
+                $amounts['tax_rate'],
+                $amounts['tax_amount'],
+                $amounts['amount_ttc'],
+            );
 
             $locked->update([
                 'amount_ht' => $amounts['amount_ht'],
@@ -292,9 +292,6 @@ class OrderService
             $recipient = $locked->order->exhibitor?->user;
             abort_unless($recipient && filled($recipient->email), 409, 'Aucune adresse e-mail de compte exposant n’est disponible.');
 
-            $downloadUrl = route('exhibitor.quotes.download', $locked);
-            Mail::to($recipient->email)->send(new QuoteIssuedMail($locked, $document, $downloadUrl));
-
             $document->update(['sent_by' => $actor->id, 'sent_at' => now()]);
             $locked->update([
                 'status' => QuoteStatus::Issued,
@@ -310,6 +307,13 @@ class OrderService
             ]);
             $this->notifyExhibitor($locked, 'quote_issued', 'Un devis PDF officiel est disponible dans votre espace.');
             $this->notifyCommercial($locked->order, 'quote_issued', 'Un devis a été transmis à un exposant de votre portefeuille.');
+            FinanceMailOutbox::query()->create([
+                'event_key' => "quote-issued:{$locked->id}:document:{$document->id}",
+                'message_type' => 'quote_issued',
+                'quote_document_id' => $document->id,
+                'recipient_email' => $recipient->email,
+                'available_at' => now(),
+            ]);
 
             return $document->fresh();
         });
@@ -504,14 +508,14 @@ class OrderService
         }
     }
 
-    private function cents(string|int|float $amount): int
-    {
-        return (int) round(((float) $amount) * 100);
-    }
-
     private function money(int $cents): string
     {
         return number_format($cents / 100, 2, '.', '');
+    }
+
+    private function cents(string|int|float $amount): int
+    {
+        return (int) round(((float) $amount) * 100, 0, PHP_ROUND_HALF_UP);
     }
 
     /** Preserve the displayed source tariff without assigning an unknown tax basis. */

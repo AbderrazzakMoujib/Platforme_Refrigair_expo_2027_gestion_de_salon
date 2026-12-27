@@ -47,6 +47,12 @@
                 'file-pdf',
             ],
             [
+                'Paiements à vérifier',
+                'finance.payment-declarations.index',
+                'finance.payment-declarations.*',
+                'badge',
+            ],
+            [
                 'Messagerie',
                 'finance.messages.index',
                 'finance.messages.*',

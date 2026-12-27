@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Finance;
 
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\PaymentDeclarationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
+use App\Models\PaymentDeclaration;
 use App\Services\InvoiceService;
 use App\Support\ExhibitorPricing;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +28,12 @@ class InvoiceController extends Controller
             'search' => ['nullable', 'string', 'max:150'],
             'period' => ['nullable', Rule::in(['all', '7d', '30d', '90d'])],
         ]);
-        $query = Invoice::query()->with(['order.exhibitor', 'order.items', 'order.payment']);
+        $query = Invoice::query()->with([
+            'order.exhibitor:id,company_name,email,commercial_id,logo',
+            'order.items.equipmentRequestItem.equipment:id,image_path',
+            'order.items.slot.space:id,name',
+            'order.payment',
+        ]);
         if (filled($filters['status'] ?? null)) {
             if ($filters['status'] === 'paid') {
                 $query->whereHas('order.payment', fn ($payment) => $payment->where('status', PaymentStatus::Paid->value));
@@ -49,6 +56,19 @@ class InvoiceController extends Controller
         }
 
         $invoices = $query->latest()->paginate(15)->withQueryString();
+        $invoices->getCollection()->each(function (Invoice $invoice): void {
+            $logo = $invoice->order?->exhibitor?->logo;
+            $invoice->order?->exhibitor?->setAttribute('validated_logo_url', $logo && Storage::disk('public')->exists($logo)
+                ? Storage::disk('public')->url($logo)
+                : null);
+
+            $invoice->order?->items->each(function ($item): void {
+                $path = $item->equipmentRequestItem?->equipment?->image_path;
+                $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
+                    ? Storage::disk('public')->url($path)
+                    : null);
+            });
+        });
         $counts = [
             'requested' => Invoice::where('status', InvoiceStatus::Requested)->count(),
             'approved' => Invoice::where('status', InvoiceStatus::Approved)->count(),
@@ -57,7 +77,13 @@ class InvoiceController extends Controller
             'paid' => Invoice::whereHas('order.payment', fn ($payment) => $payment->where('status', PaymentStatus::Paid->value))->count(),
         ];
 
-        return view('finance.invoices.index', ['user' => $request->user(), 'invoices' => $invoices, 'counts' => $counts, 'filters' => $filters]);
+        return view('finance.invoices.index', [
+            'user' => $request->user(),
+            'invoices' => $invoices,
+            'counts' => $counts,
+            'filters' => $filters,
+            'paymentDeclarationsPendingCount' => PaymentDeclaration::query()->where('status', PaymentDeclarationStatus::Pending)->count(),
+        ]);
     }
 
     public function show(Request $request, Invoice $invoice): View
@@ -65,6 +91,7 @@ class InvoiceController extends Controller
         Gate::authorize('manage', $invoice);
         $invoice->load([
             'order.exhibitor.commercial', 'order.items.slot.space', 'order.items.equipmentRequestItem', 'order.payment.confirmer',
+            'paymentDeclarations.events.actor', 'paymentDeclarations.declarant', 'paymentDeclarations.reviewer',
             'quote', 'issuer:id,name', 'decider:id,name',
             'documents' => fn ($q) => $q->with(['uploader:id,name', 'sender:id,name'])->orderBy('version'),
             'events' => fn ($q) => $q->with(['actor:id,name', 'document'])->orderBy('created_at')->orderBy('id'),
@@ -137,6 +164,7 @@ class InvoiceController extends Controller
     {
         Gate::authorize('manage', $invoice);
         $data = $request->validate([
+            'confirmation' => ['required', 'accepted'],
             'provider_reference' => ['nullable', 'string', 'max:191', Rule::unique('payments', 'provider_reference')],
         ]);
         $service->confirmPayment($invoice, $request->user(), $data['provider_reference'] ?? null);

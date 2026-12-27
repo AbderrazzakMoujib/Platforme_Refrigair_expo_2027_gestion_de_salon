@@ -142,6 +142,23 @@ class AccountNotificationController extends Controller
             $this->routePrefix($request) . '.index'
         );
 
+        if ($user->role === UserRole::Exposant && in_array($data['type'] ?? null, ['payment_declaration_not_found'], true)) {
+            $declarationId = $data['payment_declaration_id'] ?? null;
+            $exhibitor = $user->exhibitorProfile()->first();
+            if (! $exhibitor || ! is_scalar($declarationId) || ! ctype_digit((string) $declarationId)) {
+                return redirect()->to($fallback);
+            }
+            $declaration = \App\Models\PaymentDeclaration::query()
+                ->whereKey((int) $declarationId)
+                ->where('exhibitor_id', $exhibitor->id)
+                ->first();
+            if (! $declaration) {
+                return redirect()->to($fallback);
+            }
+
+            return redirect()->route('exhibitor.orders.show', $declaration->order_id);
+        }
+
         if ($user->role === UserRole::Exposant && ($data['type'] ?? null) === 'invoice_issued') {
             $invoiceId = $data['invoice_id'] ?? null;
             $exhibitor = $user->exhibitorProfile()->first();

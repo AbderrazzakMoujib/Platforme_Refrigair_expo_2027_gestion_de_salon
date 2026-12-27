@@ -13,3 +13,7 @@ Schedule::command('slots:send-reminders')
     ->dailyAt('09:00')
     ->timezone('Africa/Casablanca')
     ->withoutOverlapping();
+
+Schedule::command('finance:deliver-outbox --limit=100')
+    ->everyMinute()
+    ->withoutOverlapping();

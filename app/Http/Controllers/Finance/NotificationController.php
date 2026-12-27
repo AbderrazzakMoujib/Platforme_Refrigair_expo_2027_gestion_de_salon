@@ -37,6 +37,7 @@ class NotificationController extends Controller
             ],
             'factures' => [
                 'invoice_requested', 'invoice_requested_from_quote', 'invoice_approved', 'invoice_refused', 'invoice_issued', 'invoice_payment_confirmed',
+                'payment_declaration_submitted',
             ],
         ];
 
@@ -88,6 +89,14 @@ class NotificationController extends Controller
             ->findOrFail($notification);
 
         $item->markAsRead();
+
+        $declarationId = $item->data['payment_declaration_id'] ?? null;
+        if (is_scalar($declarationId) && ctype_digit((string) $declarationId)) {
+            $declaration = \App\Models\PaymentDeclaration::query()->find((int) $declarationId);
+            if ($declaration) {
+                return redirect()->route('finance.payment-declarations.show', $declaration);
+            }
+        }
 
         $quoteId = $item->data['quote_id'] ?? null;
 

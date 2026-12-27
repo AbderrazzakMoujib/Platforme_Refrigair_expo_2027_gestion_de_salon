@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Quote;
 use App\Models\QuoteEvent;
 use App\Models\Invoice;
+use App\Models\InvoiceEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -86,6 +87,41 @@ class DashboardController extends Controller
             'paid' => Invoice::query()->whereHas('order.payment', fn ($query) => $query->where('status', PaymentStatus::Paid->value))->count(),
         ];
 
+        $recentQuoteEvents = QuoteEvent::query()->with([
+            'actor:id,name',
+            'document:id,version',
+            'quote:id,order_id',
+            'quote.order:id,order_number,exhibitor_id',
+            'quote.order.exhibitor:id,company_name',
+        ])->latest('created_at')->latest('id')->limit(12)->get()->map(fn (QuoteEvent $event): array => [
+            'event' => $event->event,
+            'company' => $event->quote?->order?->exhibitor?->company_name,
+            'reference' => $event->quote?->order?->order_number,
+            'actor' => $event->actor?->name,
+            'created_at' => $event->created_at,
+            'reason' => $event->reason,
+            'document_version' => $event->document?->version,
+        ]);
+        $recentInvoiceEvents = InvoiceEvent::query()->with([
+            'actor:id,name',
+            'document:id,version',
+            'invoice:id,order_id',
+            'invoice.order:id,order_number,exhibitor_id',
+            'invoice.order.exhibitor:id,company_name',
+        ])->latest('created_at')->latest('id')->limit(12)->get()->map(fn (InvoiceEvent $event): array => [
+            'event' => $event->event,
+            'company' => $event->invoice?->order?->exhibitor?->company_name,
+            'reference' => $event->invoice?->order?->order_number,
+            'actor' => $event->actor?->name,
+            'created_at' => $event->created_at,
+            'reason' => $event->reason,
+            'document_version' => $event->document?->version,
+        ]);
+        $recentEvents = $recentQuoteEvents->concat($recentInvoiceEvents)
+            ->sortByDesc(fn (array $event) => $event['created_at']?->timestamp ?? 0)
+            ->take(12)
+            ->values();
+
         return view('finance.dashboard', [
             'user' => $request->user(),
             'firstName' => $firstName,
@@ -102,13 +138,7 @@ class DashboardController extends Controller
                 'order:id,order_number,exhibitor_id',
                 'order.items:id,order_id,slot_id,equipment_request_item_id',
             ])->latest('created_at')->limit(8)->get(),
-            'recentEvents' => QuoteEvent::query()->with([
-                'actor:id,name',
-                'document:id,version',
-                'quote:id,order_id',
-                'quote.order:id,order_number,exhibitor_id',
-                'quote.order.exhibitor:id,company_name',
-            ])->latest('created_at')->latest('id')->limit(8)->get(),
+            'recentEvents' => $recentEvents,
         ]);
     }
 }

@@ -25,6 +25,14 @@
             'revision_requested' => ['Correction demandée', 'clock', 'bg-amber-50 text-amber-700'],
             'accepted' => ['Devis accepté', 'clipboard-check', 'bg-violet-50 text-violet-700'],
             'finance_message' => ['Message ajouté à la conversation', 'inbox', 'bg-slate-100 text-slate-700'],
+            'invoice_requested' => ['Nouvelle demande de facture', 'inbox', 'bg-blue-50 text-blue-700'],
+            'invoice_approved' => ['Demande de facture prise en charge', 'clipboard-check', 'bg-indigo-50 text-indigo-700'],
+            'invoice_refused' => ['Demande de facture refusée', 'inbox', 'bg-rose-50 text-rose-700'],
+            'invoice_document_uploaded' => ['PDF de facture déposé', 'upload', 'bg-indigo-50 text-indigo-700'],
+            'invoice_issued' => ['Facture envoyée à l’exposant', 'file-pdf', 'bg-emerald-50 text-emerald-700'],
+            'payment_confirmed' => ['Paiement confirmé', 'clipboard-check', 'bg-emerald-50 text-emerald-700'],
+            'payment_transfer_declared' => ['Virement déclaré par un Exposant', 'clock', 'bg-amber-50 text-amber-700'],
+            'payment_transfer_not_found' => ['Virement non retrouvé', 'inbox', 'bg-rose-50 text-rose-700'],
         ];
         $metrics = [
             ['Total des demandes', $total, 'Tous les statuts', 'inbox', 'from-blue-50 to-white', 'text-blue-700'],
@@ -242,16 +250,16 @@
                 @if ($recentEvents->isNotEmpty())
                     <ol class="mt-5 space-y-0">
                         @foreach ($recentEvents as $event)
-                            @php($presentation = $eventPresentation[$event->event] ?? ['Activité enregistrée', 'inbox', 'bg-slate-100 text-slate-700'])
+                            @php($presentation = $eventPresentation[$event['event']] ?? ['Activité enregistrée', 'inbox', 'bg-slate-100 text-slate-700'])
                             <li class="relative flex gap-3 pb-5 last:pb-0">
                                 @if (! $loop->last)<span class="absolute bottom-0 left-5 top-11 w-px bg-slate-200" aria-hidden="true"></span>@endif
                                 <span class="relative z-10 grid size-10 shrink-0 place-items-center rounded-xl {{ $presentation[2] }}"><x-admin.icon :name="$presentation[1]" class="size-4"/></span>
                                 <div class="min-w-0 flex-1 pt-0.5">
                                     <p class="text-sm font-bold leading-5 text-[#0F2347]">{{ $presentation[0] }}</p>
-                                    <p class="mt-1 truncate text-xs text-slate-600">{{ $event->quote?->order?->exhibitor?->company_name ?? 'Entreprise indisponible' }} <span class="text-slate-300">·</span> {{ $event->quote?->order?->order_number ?? 'Demande indisponible' }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">{{ $event->actor?->name ?? 'Système' }} <span class="px-1 text-slate-300">·</span> <time datetime="{{ $event->created_at?->toIso8601String() }}">{{ $event->created_at?->format('d/m/Y à H:i') ?? 'Date indisponible' }}</time></p>
-                                    @if ($event->reason)<p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{{ $event->reason }}</p>@endif
-                                    @if ($event->document)<p class="mt-1 text-xs font-semibold text-indigo-700">Version {{ $event->document->version }}</p>@endif
+                                    <p class="mt-1 truncate text-xs text-slate-600">{{ $event['company'] ?? 'Entreprise indisponible' }} <span class="text-slate-300">·</span> {{ $event['reference'] ?? 'Demande indisponible' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $event['actor'] ?? 'Système' }} <span class="px-1 text-slate-300">·</span> <time datetime="{{ $event['created_at']?->toIso8601String() }}">{{ $event['created_at']?->format('d/m/Y à H:i') ?? 'Date indisponible' }}</time></p>
+                                    @if ($event['reason'])<p class="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{{ $event['reason'] }}</p>@endif
+                                    @if ($event['document_version'])<p class="mt-1 text-xs font-semibold text-indigo-700">Version {{ $event['document_version'] }}</p>@endif
                                 </div>
                             </li>
                         @endforeach

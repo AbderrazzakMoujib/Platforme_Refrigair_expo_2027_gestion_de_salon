@@ -54,8 +54,52 @@ class FinanceDashboardTest extends TestCase
             ->assertViewHas('approved', 1)
             ->assertViewHas('issued', 0)
             ->assertViewHas('monthlyQuotes', fn ($months): bool => $months->count() === 6 && $months->sum('count') === 2)
-            ->assertViewHas('recentEvents', fn ($events): bool => $events->contains(fn (QuoteEvent $event): bool => $event->event === 'requested')
-                && $events->contains(fn (QuoteEvent $event): bool => $event->event === 'approved'));
+            ->assertViewHas('recentEvents', fn ($events): bool => $events->contains(fn (array $event): bool => $event['event'] === 'requested')
+                && $events->contains(fn (array $event): bool => $event['event'] === 'approved'));
+    }
+
+    public function test_dashboard_timeline_combines_quote_and_invoice_events_in_date_order_without_losing_actors(): void
+    {
+        $finance = User::factory()->create(['name' => 'Nadia Finance', 'role' => 'finance']);
+        $order = $this->createConferenceQuote('Invoice Timeline Ltd');
+        $quote = $order->quote;
+        $quote->update([
+            'status' => QuoteStatus::Accepted,
+            'amount_ht' => '100.00',
+            'tax_rate' => '20.00',
+            'tax_amount' => '20.00',
+            'amount_ttc' => '120.00',
+        ]);
+        $invoice = app(OrderService::class)->requestInvoiceFromAcceptedQuote($quote, $order->exhibitor->user);
+        $issuedAt = now()->subMinute();
+        $paymentAt = now();
+        $invoice->events()->create([
+            'actor_id' => $finance->id,
+            'event' => 'invoice_issued',
+            'created_at' => $issuedAt,
+        ]);
+        $invoice->events()->create([
+            'actor_id' => $finance->id,
+            'event' => 'payment_confirmed',
+            'created_at' => $paymentAt,
+        ]);
+
+        $this->actingAs($finance)->get(route('finance.dashboard'))
+            ->assertOk()
+            ->assertSee('Facture envoyée à l’exposant')
+            ->assertSee('Paiement confirmé')
+            ->assertSee('Invoice Timeline Ltd')
+            ->assertSee('Nadia Finance')
+            ->assertSee($order->order_number)
+            ->assertViewHas('recentEvents', function ($events) use ($paymentAt, $issuedAt): bool {
+                $payment = $events->firstWhere('event', 'payment_confirmed');
+                $issued = $events->firstWhere('event', 'invoice_issued');
+
+                return $payment !== null && $issued !== null
+                    && $payment['created_at']->getTimestamp() === $paymentAt->getTimestamp()
+                    && $issued['created_at']->getTimestamp() === $issuedAt->getTimestamp()
+                    && $events->search($payment) < $events->search($issued);
+            });
     }
 
     public function test_dashboard_shows_real_empty_states_without_invented_counts(): void

@@ -4,10 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\EquipmentRequest;
 use App\Models\Invoice;
+use App\Models\InvoiceDocument;
 use App\Models\Order;
 use App\Models\Quote;
+use App\Models\QuoteDocument;
 use App\Models\Slot;
 use App\Services\OrderService;
+use App\Enums\InvoiceStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\QuoteStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,17 +24,91 @@ class ExhibitorOrderController extends Controller
 {
     public function index(Request $request): View
     {
-        $filters = $request->validate(['invoice' => ['nullable', 'integer', 'min:1']]);
+        $filters = $request->validate([
+            'invoice' => ['nullable', 'integer', 'min:1'],
+            'tab' => ['nullable', 'in:requests,invoices'],
+            'type' => ['nullable', 'in:all,quote,invoice'],
+            'status' => ['nullable', 'in:all,requested,approved,issued,accepted,revision_requested,refused,paid,unpaid'],
+            'search' => ['nullable', 'string', 'max:150'],
+            'create' => ['nullable', 'boolean'],
+        ]);
         $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
         $ordersQuery = $exhibitor->orders()
-            ->with(['items', 'quote.events.actor', 'quote.documents.sender', 'quote.messages.sender', 'quote.acceptedDocument', 'invoice.events.actor', 'invoice.documents.sender', 'payment'])
+            ->with([
+                'items.slot.space',
+                'items.equipmentRequestItem.equipment',
+                'quote.events.actor',
+                'quote.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
+                'quote.messages.sender',
+                'invoice.events.actor',
+                'invoice.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
+                'payment',
+            ])
             ->latest();
 
         if (filled($filters['invoice'] ?? null)) {
             $ordersQuery->whereHas('invoice', fn ($query) => $query->whereKey((int) $filters['invoice']));
         }
 
+        if (($filters['tab'] ?? 'requests') === 'invoices') {
+            $ordersQuery->whereHas('invoice');
+        } else {
+            $ordersQuery->where(fn ($query) => $query->whereHas('quote')->orWhereHas('invoice'));
+        }
+
+        if (($filters['type'] ?? 'all') === 'quote') {
+            $ordersQuery->whereHas('quote');
+        } elseif (($filters['type'] ?? 'all') === 'invoice') {
+            $ordersQuery->whereHas('invoice');
+        }
+
+        if (filled($filters['search'] ?? null)) {
+            $term = trim($filters['search']);
+            $ordersQuery->where(function ($query) use ($term): void {
+                $query->where('order_number', 'like', "%{$term}%")
+                    ->orWhereHas('items', fn ($items) => $items->where('description', 'like', "%{$term}%"))
+                    ->orWhereHas('invoice', fn ($invoice) => $invoice->where('invoice_number', 'like', "%{$term}%"));
+            });
+        }
+
+        $status = $filters['status'] ?? 'all';
+        if ($status === 'paid') {
+            $ordersQuery->whereHas('invoice')->whereHas('payment', fn ($query) => $query->where('status', PaymentStatus::Paid->value));
+        } elseif ($status === 'unpaid') {
+            $ordersQuery->whereHas('invoice', fn ($query) => $query->where('status', InvoiceStatus::Issued->value))
+                ->whereDoesntHave('payment', fn ($query) => $query->where('status', PaymentStatus::Paid->value));
+        } elseif (in_array($status, ['requested', 'approved', 'issued', 'refused'], true)) {
+            $ordersQuery->where(fn ($query) => $query
+                ->whereHas('quote', fn ($quote) => $quote->where('status', $status))
+                ->orWhereHas('invoice', fn ($invoice) => $invoice->where('status', $status)));
+        } elseif (in_array($status, ['accepted', 'revision_requested'], true)) {
+            $ordersQuery->whereHas('quote', fn ($query) => $query->where('status', $status));
+        }
+
         $orders = $ordersQuery->paginate(10)->withQueryString();
+
+        $inProgressOrders = $exhibitor->orders()->where(fn ($query) => $query
+            ->whereHas('quote', fn ($quote) => $quote->whereIn('status', [
+                QuoteStatus::Requested->value,
+                QuoteStatus::Approved->value,
+                QuoteStatus::Issued->value,
+                QuoteStatus::RevisionRequested->value,
+            ]))
+            ->orWhereHas('invoice', fn ($invoice) => $invoice->whereIn('status', [
+                InvoiceStatus::Requested->value,
+                InvoiceStatus::Approved->value,
+                InvoiceStatus::Issued->value,
+            ])));
+        $inProgressOrders->whereDoesntHave('payment', fn ($payment) => $payment->where('status', PaymentStatus::Paid->value));
+        $statistics = [
+            'in_progress' => (clone $inProgressOrders)->count(),
+            'available_documents' => QuoteDocument::query()
+                ->whereNotNull('sent_at')
+                ->whereHas('quote.order', fn ($query) => $query->where('exhibitor_id', $exhibitor->id))->count()
+                + InvoiceDocument::query()
+                    ->whereNotNull('sent_at')
+                    ->whereHas('invoice.order', fn ($query) => $query->where('exhibitor_id', $exhibitor->id))->count(),
+        ];
 
         $eligibleSlots = $exhibitor->slots()
             ->where('status', 'reserved')
@@ -44,17 +123,75 @@ class ExhibitorOrderController extends Controller
                 ->where('exhibitor_id', $exhibitor->id)
                 ->where('status', 'approved')
                 ->whereDoesntHave('items.orderItem')
-                ->with('items')
+                ->with('items.equipment')
                 ->latest()
                 ->get()
             : collect();
+
+        $orders->getCollection()->each(function (Order $order): void {
+            $order->items->each(function ($item): void {
+                $path = $item->equipmentRequestItem?->equipment?->image_path;
+                $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
+                    ? Storage::disk('public')->url($path)
+                    : null);
+            });
+        });
+        $eligibleEquipmentRequests->each(function (EquipmentRequest $equipmentRequest): void {
+            $equipmentRequest->items->each(function ($item): void {
+                $path = $item->equipment?->image_path;
+                $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
+                    ? Storage::disk('public')->url($path)
+                    : null);
+            });
+        });
 
         return view('exhibitor.quotes.index', [
             'user' => $request->user(),
             'exhibitor' => $exhibitor,
             'orders' => $orders,
+            'statistics' => $statistics,
+            'filters' => [
+                'tab' => $filters['tab'] ?? 'requests',
+                'type' => $filters['type'] ?? 'all',
+                'status' => $filters['status'] ?? 'all',
+                'search' => $filters['search'] ?? '',
+            ],
+            'showRequestForm' => filter_var($filters['create'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'eligibleSlots' => $eligibleSlots,
             'eligibleEquipmentRequests' => $eligibleEquipmentRequests,
+        ]);
+    }
+
+    public function showOrder(Request $request, Order $order): View
+    {
+        Gate::authorize('view', $order);
+
+        $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
+        $order->load([
+            'exhibitor',
+            'items.slot.space',
+            'items.equipmentRequestItem.equipment',
+            'quote.events.actor',
+            'quote.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
+            'quote.messages.sender',
+            'invoice.events.actor',
+            'invoice.paymentDeclarations.events.actor',
+            'invoice.latestPaymentDeclaration',
+            'invoice.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
+            'payment',
+        ]);
+
+        $order->items->each(function ($item): void {
+            $path = $item->equipmentRequestItem?->equipment?->image_path;
+            $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
+                ? Storage::disk('public')->url($path)
+                : null);
+        });
+
+        return view('exhibitor.quotes.show', [
+            'user' => $request->user(),
+            'exhibitor' => $exhibitor,
+            'order' => $order,
         ]);
     }
 

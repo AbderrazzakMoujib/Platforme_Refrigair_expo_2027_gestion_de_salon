@@ -263,7 +263,7 @@ class QuoteController extends Controller
         Gate::authorize('manage', $quote);
         $data = $request->validate([
             'amount_ht' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
-            'tax_rate' => ['nullable', 'numeric', 'decimal:0,2', 'between:0,100'],
+            'tax_rate' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
             'tax_amount' => ['required', 'numeric', 'decimal:0,2', 'gte:0'],
             'amount_ttc' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
             'currency' => ['required', 'in:MAD,EUR'],

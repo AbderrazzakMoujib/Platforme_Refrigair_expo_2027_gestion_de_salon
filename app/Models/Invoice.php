@@ -6,6 +6,7 @@ use App\Enums\InvoiceStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Invoice extends Model
 {
@@ -62,6 +63,16 @@ class Invoice extends Model
     public function events(): HasMany
     {
         return $this->hasMany(InvoiceEvent::class);
+    }
+
+    public function paymentDeclarations(): HasMany
+    {
+        return $this->hasMany(PaymentDeclaration::class);
+    }
+
+    public function latestPaymentDeclaration(): HasOne
+    {
+        return $this->hasOne(PaymentDeclaration::class)->latestOfMany();
     }
 
     public function latestSentDocument(): ?InvoiceDocument

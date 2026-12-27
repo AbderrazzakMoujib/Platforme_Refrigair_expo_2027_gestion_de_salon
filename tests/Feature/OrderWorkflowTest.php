@@ -10,14 +10,19 @@ use App\Models\Equipment;
 use App\Models\EquipmentRequest;
 use App\Models\Exhibitor;
 use App\Models\Order;
+use App\Models\Invoice;
+use App\Models\PaymentDeclaration;
+use App\Models\QuoteDocument;
 use App\Models\Slot;
 use App\Models\Space;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\InvoiceService;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -99,10 +104,12 @@ class OrderWorkflowTest extends TestCase
         [$user, $exhibitor] = $this->exhibitorAccount();
         $slot = $this->confirmedSlot($exhibitor);
 
-        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['create' => 1]))
             ->assertOk()
             ->assertSee('Registre de Commerce')
-            ->assertSee('value="RC-ATLAS-001"', false);
+            ->assertSee('value="RC-ATLAS-001"', false)
+            ->assertDontSee('Suivi de mes demandes')
+            ->assertDontSee('finance-search');
 
         $response = $this->actingAs($user)->post(route('exhibitor.quotes.request.slot', $slot), ['rc_number' => 'RC-ATLAS-001']);
 
@@ -119,8 +126,89 @@ class OrderWorkflowTest extends TestCase
         $this->assertDatabaseHas('exhibitors', ['id' => $exhibitor->id, 'rc_number' => 'RC-ATLAS-001']);
         $this->actingAs($user)->get(route('exhibitor.quotes.index'))
             ->assertOk()
-            ->assertSee('Mes devis')
+            ->assertSee('Devis &amp; Factures', false)
             ->assertSee($order->order_number);
+    }
+
+    public function test_exhibitor_finance_overview_uses_real_statistics_filters_and_equipment_thumbnails(): void
+    {
+        Storage::fake('public');
+        [$user, $exhibitor] = $this->exhibitorAccount();
+        $slot = $this->confirmedSlot($exhibitor);
+        $quoteOrder = app(OrderService::class)->requestForSlot($user, $slot, 'RC-ATLAS-001');
+
+        $equipmentRequest = $this->approvedEquipmentRequest($exhibitor);
+        $equipmentItem = $equipmentRequest->items()->firstOrFail();
+        $equipmentItem->update(['equipment_name' => 'Vitrine de comptoir', 'unit_price' => '300.00', 'subtotal' => '600.00']);
+        $equipmentItem->equipment()->update(['image_path' => 'equipment/vitrine.jpg']);
+        Storage::disk('public')->put('equipment/vitrine.jpg', 'test-image');
+        $invoiceOrder = app(OrderService::class)->requestForEquipment($user, $equipmentRequest, 'RC-ATLAS-001', 'invoice');
+
+        $page = $this->actingAs($user)->get(route('exhibitor.quotes.index'))->assertOk()
+            ->assertSee('Demandes en cours')
+            ->assertSee('Documents disponibles')
+            ->assertDontSee('Demandes envoyées')
+            ->assertDontSee('Informations de l’entreprise')
+            ->assertSee($quoteOrder->order_number)
+            ->assertSee($invoiceOrder->order_number)
+            ->assertSee('Vitrine de comptoir')
+            ->assertSee(Storage::disk('public')->url('equipment/vitrine.jpg'), false)
+            ->assertSee('aria-label="Image non disponible pour Réservation '.$slot->code.'"', false);
+
+        $this->assertStringContainsString('Demandes en cours', $page->getContent());
+        $this->assertDatabaseCount('payments', 0);
+
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', [
+            'tab' => 'invoices', 'type' => 'invoice', 'status' => 'requested', 'search' => 'Vitrine',
+        ]))->assertOk()
+            ->assertSee($invoiceOrder->order_number)
+            ->assertSee('Vitrine de comptoir')
+            ->assertDontSee($quoteOrder->order_number);
+
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['search' => 'aucun-produit-correspondant']))
+            ->assertOk()
+            ->assertSee('Aucune demande ne correspond à votre recherche.');
+    }
+
+    public function test_exhibitor_order_details_show_only_sent_quote_documents_and_are_owner_scoped(): void
+    {
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $slot = $this->confirmedSlot($exhibitor);
+        $order = app(OrderService::class)->requestForSlot($owner, $slot, 'RC-ATLAS-001');
+        $quote = $order->quote;
+        $quote->update(['status' => QuoteStatus::Issued]);
+
+        $draft = $quote->documents()->create([
+            'version' => 1,
+            'storage_path' => 'quotes/private-draft.pdf',
+            'original_name' => 'draft-finance-only.pdf',
+            'sha256' => hash('sha256', 'draft'),
+            'uploaded_by' => $owner->id,
+        ]);
+        $sent = $quote->documents()->create([
+            'version' => 2,
+            'storage_path' => 'quotes/sent-quote.pdf',
+            'original_name' => 'devis-transmis.pdf',
+            'sha256' => hash('sha256', 'sent'),
+            'uploaded_by' => $owner->id,
+            'sent_by' => $owner->id,
+            'sent_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->get(route('exhibitor.orders.show', $order))
+            ->assertOk()
+            ->assertSee($order->order_number)
+            ->assertSee('RC enregistré au moment de la demande')
+            ->assertSee('RC-ATLAS-001')
+            ->assertSee('devis-transmis.pdf')
+            ->assertDontSee('draft-finance-only.pdf')
+            ->assertDontSee('quotes/private-draft.pdf');
+
+        [$other] = $this->exhibitorAccount();
+        $this->actingAs($other)->get(route('exhibitor.orders.show', $order))->assertForbidden();
+
+        $this->assertDatabaseHas('quote_documents', ['id' => $draft->id, 'sent_at' => null]);
+        $this->assertDatabaseHas('quote_documents', ['id' => $sent->id]);
     }
 
     public function test_priced_equipment_can_request_invoice_without_guessing_tax_or_price_basis(): void
@@ -133,7 +221,7 @@ class OrderWorkflowTest extends TestCase
             'subtotal' => '300.00',
         ]);
 
-        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['create' => 1]))
             ->assertOk()
             ->assertSee('Vitrine de comptoir')
             ->assertSee('300,00 MAD')
@@ -159,13 +247,33 @@ class OrderWorkflowTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
+    public function test_exhibitor_can_switch_between_consultation_and_new_request_modes(): void
+    {
+        [$user] = $this->exhibitorAccount();
+
+        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+            ->assertOk()
+            ->assertSee('Suivi de mes demandes')
+            ->assertSee('finance-search')
+            ->assertDontSee('Informations de l’entreprise')
+            ->assertSee('max-w-4xl', false);
+
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['create' => 1]))
+            ->assertOk()
+            ->assertSee('Nouvelle demande')
+            ->assertSee('Numéro RC')
+            ->assertSee('Aucune demande éligible actuellement')
+            ->assertDontSee('Suivi de mes demandes')
+            ->assertDontSee('finance-search');
+    }
+
     public function test_unpriced_equipment_offers_quote_or_invoice_and_keeps_price_fields_unset(): void
     {
         [$user, $exhibitor] = $this->exhibitorAccount();
         $request = $this->approvedEquipmentRequest($exhibitor);
         $request->items()->firstOrFail()->update(['unit_price' => '0.00', 'subtotal' => '0.00']);
 
-        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['create' => 1]))
             ->assertOk()
             ->assertSee('Demander un devis')
             ->assertSee('Demander une facture')
@@ -364,6 +472,13 @@ class OrderWorkflowTest extends TestCase
         $document->refresh();
         $this->assertSame(QuoteStatus::Issued, $quote->status);
         $this->assertNotNull($document->sent_at);
+        Mail::assertNothingSent();
+        $this->assertDatabaseHas('finance_mail_outbox', [
+            'event_key' => "quote-issued:{$quote->id}:document:{$document->id}",
+            'message_type' => 'quote_issued',
+            'delivered_at' => null,
+        ]);
+        $this->artisan('finance:deliver-outbox')->assertExitCode(0);
         $this->actingAs($finance)->get(route('finance.quotes.show', $quote))
             ->assertOk()
             ->assertSee('Devis envoyé')
@@ -375,11 +490,10 @@ class OrderWorkflowTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('inline', (string) $exhibitorPreview->headers->get('content-disposition'));
         $this->assertStringStartsWith('attachment', (string) $this->get(route('exhibitor.quotes.document', [$quote, $document->id]))->headers->get('content-disposition'));
-        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+        $this->actingAs($user)->get(route('exhibitor.orders.show', $order))
             ->assertOk()
-            ->assertSee('Votre devis est disponible')
-            ->assertSee('Voir le devis PDF')
-            ->assertSee('Télécharger le devis PDF');
+            ->assertSee('Visualiser PDF')
+            ->assertSee('Télécharger');
         $this->actingAs($user)->post(route('exhibitor.quotes.accept', $quote))->assertRedirect();
         $quote->refresh();
         $this->assertSame(QuoteStatus::Accepted, $quote->status);
@@ -460,9 +574,9 @@ class OrderWorkflowTest extends TestCase
         $this->actingAs($user)->get(route('exhibitor.quotes.download', $quote))->assertOk();
         $this->actingAs($user)->get(route('exhibitor.quotes.document.preview', [$quote, $firstDocument->id]))->assertOk();
         $this->actingAs($user)->get(route('exhibitor.quotes.document', [$quote, $firstDocument->id]))->assertOk();
-        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+        $this->actingAs($user)->get(route('exhibitor.orders.show', $order))
             ->assertOk()
-            ->assertSee('Votre devis est disponible')
+            ->assertSee('Suivi du devis')
             ->assertSee('Correction demandée');
         app(OrderService::class)->replyToMessage($quote, $finance, 'A corrected version is ready.');
         $this->actingAs($finance)->post(route('finance.quotes.upload', $quote), ['document' => UploadedFile::fake()->create('official-v2.pdf', 20, 'application/pdf')])->assertRedirect();
@@ -526,7 +640,7 @@ class OrderWorkflowTest extends TestCase
         [$user, $exhibitor] = $this->exhibitorAccount();
         $slot = $this->confirmedSlot($exhibitor);
 
-        $this->actingAs($user)->get(route('exhibitor.quotes.index'))
+        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['create' => 1]))
             ->assertOk()
             ->assertSee('Demander une facture');
         $this->actingAs($user)->post(route('exhibitor.quotes.request.slot', $slot), [
@@ -560,6 +674,7 @@ class OrderWorkflowTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $this->get(route('finance.invoices.request-summary', $invoice))->assertOk()->getContent());
         $commercial = $exhibitor->commercial;
         $this->actingAs($commercial)->get(route('finance.invoices.request-summary', $invoice))->assertForbidden();
+        $this->actingAs($commercial)->post(route('finance.invoices.payment.confirm', $invoice))->assertForbidden();
         $this->actingAs($user)->get(route('finance.invoices.request-summary', $invoice))->assertForbidden();
         $this->actingAs($finance)->post(route('finance.invoices.approve', $invoice), [
             'amount_ht' => '1500.00', 'tax_rate' => '20.00', 'tax_amount' => '300.00', 'amount_ttc' => '1800.00', 'currency' => 'EUR',
@@ -584,6 +699,9 @@ class OrderWorkflowTest extends TestCase
             'amount_ht' => '1500.00', 'tax_amount' => '300.00', 'amount_ttc' => '1800.00', 'currency' => 'EUR',
         ])->assertSessionHasErrors('tax_rate');
         $this->actingAs($finance)->post(route('finance.invoices.approve', $invoice), [
+            'amount_ht' => '1500.00', 'tax_rate' => '20.00', 'tax_amount' => '299.00', 'amount_ttc' => '1799.00', 'currency' => 'EUR',
+        ])->assertSessionHasErrors('tax_amount');
+        $this->actingAs($finance)->post(route('finance.invoices.approve', $invoice), [
             'amount_ht' => '1500.00', 'tax_rate' => '20.00', 'tax_amount' => '300.00', 'amount_ttc' => '1800.00', 'currency' => 'EUR',
         ])->assertRedirect();
         $invoice->refresh();
@@ -595,6 +713,16 @@ class OrderWorkflowTest extends TestCase
         $document->refresh();
         $this->assertSame(InvoiceStatus::Issued, $invoice->status);
         $this->assertNotNull($document->sent_at);
+        Mail::assertNothingSent();
+        $this->assertDatabaseHas('finance_mail_outbox', [
+            'event_key' => "invoice-issued:{$invoice->id}:document:{$document->id}",
+            'message_type' => 'invoice_issued',
+            'delivered_at' => null,
+        ]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('finance.invoices.show', $invoice))
+            ->assertForbidden();
+        $this->artisan('finance:deliver-outbox')->assertExitCode(0);
         Mail::assertSent(\App\Mail\InvoiceIssuedMail::class, fn ($mail) => $mail->hasTo($user->email));
         $notification = $user->notifications()->where('data->type', 'invoice_issued')->where('data->invoice_id', $invoice->id)->firstOrFail();
         $this->assertNull($notification->read_at);
@@ -602,6 +730,7 @@ class OrderWorkflowTest extends TestCase
         $this->assertSame('Votre facture est disponible. Consultez-la dans votre espace Devis & Factures.', $notification->data['message']);
         $this->assertSame(route('exhibitor.quotes.index', ['invoice' => $invoice->id]).'#invoice-'.$invoice->id, $notification->data['url']);
         $this->assertSame(1, $user->notifications()->where('data->type', 'invoice_issued')->where('data->invoice_id', $invoice->id)->count());
+        $this->assertDatabaseCount('finance_mail_outbox', 1);
         $liveNotifications = $this->actingAs($user)->get(route('notifications.live'))->assertOk();
         $this->assertSame(2, $liveNotifications->json('unread_count'));
         $this->assertContains('Votre facture est disponible', collect($liveNotifications->json('notifications'))->pluck('title')->all());
@@ -614,9 +743,9 @@ class OrderWorkflowTest extends TestCase
         $this->assertNotNull($notification->fresh()->read_at);
         $this->actingAs($user)->get(route('notifications.live'))->assertOk()->assertJsonPath('unread_count', 1);
         $this->actingAs($user)->get(route('exhibitor.invoices.document', [$invoice, $document->id]))->assertOk();
-        $this->actingAs($user)->get(route('exhibitor.quotes.index', ['invoice' => $invoice->id]))->assertOk()
-            ->assertSee('Voir la facture PDF')
-            ->assertSee('Télécharger la facture PDF')
+        $this->actingAs($user)->get(route('exhibitor.orders.show', $order))->assertOk()
+            ->assertSee('Visualiser PDF')
+            ->assertSee('Télécharger')
             ->assertSee('FAC-2027-001')
             ->assertSee('Suivi de la facture');
         $this->actingAs($exhibitor->commercial)->get(route('commercial.finance.index'))->assertOk()
@@ -630,14 +759,118 @@ class OrderWorkflowTest extends TestCase
         $this->actingAs($otherOwner)->post(route('exhibitor.notifications.open', $notification->id))->assertNotFound();
 
         $this->actingAs($finance)->post(route('finance.invoices.payment.confirm', $invoice), [
+            'confirmation' => '1',
             'provider_reference' => 'VIR-2027-001',
         ])->assertRedirect();
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->id, 'status' => 'paid', 'method' => 'bank_transfer', 'amount' => '1800.00', 'currency' => 'EUR',
         ]);
-        $this->actingAs($finance)->post(route('finance.invoices.payment.confirm', $invoice))->assertStatus(409);
+        $this->actingAs($finance)->post(route('finance.invoices.payment.confirm', $invoice), ['confirmation' => '1'])->assertStatus(409);
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseHas('invoice_events', ['invoice_id' => $invoice->id, 'event' => 'payment_confirmed']);
+    }
+
+    public function test_finance_email_outbox_rolls_back_with_the_financial_transaction_and_delivers_after_commit(): void
+    {
+        Mail::fake();
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $order = app(OrderService::class)->requestForSlot($owner, $this->confirmedSlot($exhibitor), 'RC-ATLAS-001');
+        $quote = $order->quote;
+        $finance = User::factory()->create(['role' => 'finance']);
+        $service = app(OrderService::class);
+        $service->approve($quote, $finance);
+        $document = $service->uploadDocument($quote, $finance, UploadedFile::fake()->create('quote.pdf', 20, 'application/pdf'));
+
+        try {
+            DB::transaction(function () use ($service, $quote, $finance): void {
+                $service->sendDocument($quote, $finance);
+                Mail::assertNothingSent();
+                throw new \RuntimeException('Force outer transaction rollback.');
+            });
+            $this->fail('The outer transaction should have been rolled back.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Force outer transaction rollback.', $exception->getMessage());
+        }
+
+        $this->assertSame(QuoteStatus::Approved, $quote->fresh()->status);
+        $this->assertNull($document->fresh()->sent_at);
+        $this->assertDatabaseCount('finance_mail_outbox', 0);
+        $this->assertSame(0, $owner->notifications()->where('data->type', 'quote_issued')->count());
+        Mail::assertNothingSent();
+
+        $service->sendDocument($quote, $finance);
+        Mail::assertNothingSent();
+        $this->assertDatabaseCount('finance_mail_outbox', 1);
+        $service->acceptDocument($quote, $owner);
+        $this->assertSame(QuoteStatus::Accepted, $quote->fresh()->status);
+        $this->artisan('finance:deliver-outbox')->assertExitCode(0);
+        Mail::assertSent(QuoteIssuedMail::class, fn ($mail) => $mail->hasTo($owner->email));
+        $this->assertNotNull($document->fresh()->sent_at);
+        $this->assertNotNull(\App\Models\FinanceMailOutbox::query()->firstOrFail()->delivered_at);
+    }
+
+    public function test_quote_pricing_requires_an_explicit_tax_rate_and_checks_the_tax_amount(): void
+    {
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $zeroTaxOrder = app(OrderService::class)->requestForSlot($owner, $this->confirmedSlot($exhibitor), 'RC-ATLAS-001');
+
+        $this->actingAs($finance)->post(route('finance.quotes.approve', $zeroTaxOrder->quote))->assertRedirect();
+        $zeroRate = [
+            'amount_ht' => '100.00', 'tax_amount' => '0.00', 'amount_ttc' => '100.00', 'currency' => 'EUR',
+        ];
+        $this->actingAs($finance)->post(route('finance.quotes.pricing', $zeroTaxOrder->quote), $zeroRate)
+            ->assertSessionHasErrors('tax_rate');
+        $this->actingAs($finance)->post(route('finance.quotes.pricing', $zeroTaxOrder->quote), $zeroRate + ['tax_rate' => '0.00'])
+            ->assertRedirect();
+        $this->assertSame('0.00', $zeroTaxOrder->quote->fresh()->tax_rate);
+        $this->assertSame('0.00', $zeroTaxOrder->quote->fresh()->tax_amount);
+
+        [$secondOwner, $secondExhibitor] = $this->exhibitorAccount();
+        $taxedOrder = app(OrderService::class)->requestForSlot($secondOwner, $this->confirmedSlot($secondExhibitor), 'RC-ATLAS-002');
+        $this->actingAs($finance)->post(route('finance.quotes.approve', $taxedOrder->quote))->assertRedirect();
+        $this->actingAs($finance)->post(route('finance.quotes.pricing', $taxedOrder->quote), [
+            'amount_ht' => '100.00', 'tax_rate' => '20.00', 'tax_amount' => '10.00', 'amount_ttc' => '110.00', 'currency' => 'EUR',
+        ])->assertSessionHasErrors('tax_amount');
+        $this->assertNull($taxedOrder->quote->fresh()->amount_ht);
+        $this->actingAs($finance)->post(route('finance.quotes.pricing', $taxedOrder->quote), [
+            'amount_ht' => '100.01', 'tax_rate' => '20.00', 'tax_amount' => '20.00', 'amount_ttc' => '120.01', 'currency' => 'EUR',
+        ])->assertRedirect();
+        $this->assertSame('120.01', $taxedOrder->quote->fresh()->amount_ttc);
+    }
+
+    public function test_finance_outbox_retries_email_failure_without_reverting_issued_financial_records(): void
+    {
+        $mailFake = Mail::fake();
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $order = app(OrderService::class)->requestForSlot($owner, $this->confirmedSlot($exhibitor), 'RC-ATLAS-001', 'invoice');
+        $finance = User::factory()->create(['role' => 'finance']);
+        $service = app(\App\Services\InvoiceService::class);
+        $service->upload($order->invoice, $finance, UploadedFile::fake()->create('invoice.pdf', 20, 'application/pdf'));
+        $service->approve($order->invoice, $finance, [
+            'amount_ht' => '100.00', 'tax_rate' => '20.00', 'tax_amount' => '20.00', 'amount_ttc' => '120.00', 'currency' => 'EUR',
+        ]);
+        $service->send($order->invoice, $finance, 'FAC-OUTBOX-RETRY');
+
+        Mail::shouldReceive('to')->once()->with($owner->email)->andThrow(new \RuntimeException('SMTP credentials must not be stored.'));
+        $this->artisan('finance:deliver-outbox')->assertExitCode(0);
+
+        $outbox = \App\Models\FinanceMailOutbox::query()->firstOrFail();
+        $this->assertSame(1, $outbox->attempts);
+        $this->assertSame('RuntimeException', $outbox->last_error);
+        $this->assertNotNull($outbox->available_at);
+        $this->assertNull($outbox->delivered_at);
+        $this->assertSame(InvoiceStatus::Issued, $order->invoice->fresh()->status);
+        $this->assertDatabaseCount('payments', 0);
+
+        $this->travel(2)->minutes();
+        Mail::swap($mailFake);
+        $this->artisan('finance:deliver-outbox')->assertExitCode(0);
+        Mail::assertSent(\App\Mail\InvoiceIssuedMail::class, fn ($mail) => $mail->hasTo($owner->email));
+        $this->assertNotNull($outbox->fresh()->delivered_at);
+        $this->assertSame(2, $outbox->fresh()->attempts);
     }
 
     public function test_finance_rejects_inconsistent_invoice_totals_and_commercial_only_sees_current_portfolio(): void
@@ -674,6 +907,329 @@ class OrderWorkflowTest extends TestCase
             'notifiable_type' => User::class,
             'notifiable_id' => $commercial->id,
         ]);
+    }
+
+    public function test_commercial_finance_portfolio_shows_real_equipment_thumbnail_and_keeps_filters(): void
+    {
+        Storage::fake('public');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $request = $this->approvedEquipmentRequest($exhibitor);
+        $item = $request->items()->firstOrFail();
+        $item->equipment()->update(['image_path' => 'equipment/vitrine.jpg']);
+        Storage::disk('public')->put('equipment/vitrine.jpg', 'test-image');
+        $order = app(OrderService::class)->requestForEquipment($owner, $request, 'RC-ATLAS-001', 'invoice');
+        $order->invoice->update(['invoice_number' => 'FAC-COMMERCIAL-2027-009']);
+
+        $this->actingAs($exhibitor->commercial)
+            ->get(route('commercial.finance.index', ['status' => 'invoice_requested', 'search' => $order->order_number]))
+            ->assertOk()
+            ->assertSee($order->order_number)
+            ->assertSee('Comptoir')
+            ->assertSee(Storage::disk('public')->url('equipment/vitrine.jpg'), false)
+            ->assertSee(route('commercial.finance.show', $order), false);
+
+        $commercial = $exhibitor->commercial;
+        $this->actingAs($commercial)
+            ->get(route('commercial.finance.index', ['exhibitor_id' => $exhibitor->id, 'search' => 'FAC-COMMERCIAL-2027-009']))
+            ->assertOk()
+            ->assertSee($order->order_number);
+
+        [$quoteOwner, $quoteExhibitor] = $this->exhibitorAccount();
+        $commercial->exhibitors()->save($quoteExhibitor);
+        $quoteOrder = app(OrderService::class)->requestForSlot($quoteOwner, $this->confirmedSlot($quoteExhibitor), 'RC-ATLAS-001', 'quote');
+        $quoteOrder->quote->documents()->create([
+            'version' => 1,
+            'storage_path' => 'quotes/private/DEVIS-ATLAS-2027-014.pdf',
+            'original_name' => 'DEVIS-ATLAS-2027-014.pdf',
+            'sha256' => str_repeat('a', 64),
+            'uploaded_by' => $owner->id,
+            'sent_at' => now(),
+        ]);
+        $this->actingAs($commercial)
+            ->get(route('commercial.finance.index', ['search' => 'DEVIS-ATLAS-2027-014']))
+            ->assertOk()
+            ->assertSee($quoteOrder->order_number);
+
+        $this->actingAs($commercial)
+            ->get(route('commercial.finance.show', $order))
+            ->assertOk()
+            ->assertSee('Informations de l’Exposant')
+            ->assertSee('État financier')
+            ->assertSee('FAC-COMMERCIAL-2027-009')
+            ->assertSee('lecture seule')
+            ->assertDontSee('Télécharger le PDF officiel');
+
+        [, $otherExhibitor] = $this->exhibitorAccount();
+        $this->actingAs($otherExhibitor->commercial)
+            ->get(route('commercial.finance.show', $order))
+            ->assertNotFound();
+
+        $this->actingAs($commercial)
+            ->get(route('commercial.finance.index', ['exhibitor_id' => $otherExhibitor->id]))
+            ->assertSessionHasErrors('exhibitor_id');
+    }
+
+    public function test_payment_declaration_migration_resumes_existing_tables_and_adds_only_missing_index(): void
+    {
+        $indexName = 'pde_decl_created_idx';
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('payment_declarations'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('payment_declaration_events'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasIndex(
+            'payment_declaration_events',
+            ['payment_declaration_id', 'created_at'],
+        ));
+
+        \Illuminate\Support\Facades\Schema::table('payment_declaration_events', function (\Illuminate\Database\Schema\Blueprint $table) use ($indexName): void {
+            $table->dropIndex($indexName);
+        });
+
+        $migration = require database_path('migrations/2026_12_28_090000_create_payment_declarations_table.php');
+        $migration->up();
+
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasIndex(
+            'payment_declaration_events',
+            ['payment_declaration_id', 'created_at'],
+        ));
+        $this->assertSame(0, PaymentDeclaration::query()->count());
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('payment_declaration_events')->count());
+    }
+
+    public function test_finance_invoice_list_uses_real_equipment_image_filters_and_official_amounts(): void
+    {
+        Storage::fake('public');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $exhibitor->update(['logo' => 'logos/atlas-finance.png']);
+        Storage::disk('public')->put('logos/atlas-finance.png', 'logo');
+        $request = $this->approvedEquipmentRequest($exhibitor);
+        $requestItem = $request->items()->firstOrFail();
+        $requestItem->update(['equipment_name' => 'Vitrine de comptoir']);
+        $requestItem->equipment()->update(['image_path' => 'equipment/vitrine-finance.jpg']);
+        Storage::disk('public')->put('equipment/vitrine-finance.jpg', 'image');
+        $order = app(OrderService::class)->requestForEquipment($owner, $request, 'RC-ATLAS-001', 'invoice');
+        $order->invoice->update(['invoice_number' => 'FAC-FINANCE-2027-011']);
+        [$secondOwner, $secondExhibitor] = $this->exhibitorAccount();
+        $slotOrder = app(OrderService::class)->requestForSlot($secondOwner, $this->confirmedSlot($secondExhibitor), 'RC-ATLAS-002', 'invoice');
+        $finance = User::factory()->create(['role' => 'finance']);
+
+        $this->actingAs($finance)
+            ->get(route('finance.invoices.index', [
+                'status' => 'requested',
+                'period' => '30d',
+                'search' => 'FAC-FINANCE-2027-011',
+            ]))
+            ->assertOk()
+            ->assertSee('À examiner')
+            ->assertSee('Vitrine de comptoir')
+            ->assertSee(Storage::disk('public')->url('logos/atlas-finance.png'), false)
+            ->assertSee('Logo de Froid Atlas')
+            ->assertSee(Storage::disk('public')->url('equipment/vitrine-finance.jpg'), false)
+            ->assertSee('À déterminer')
+            ->assertSee(route('finance.invoices.show', $order->invoice), false);
+
+        $this->actingAs($finance)
+            ->get(route('finance.invoices.index'))
+            ->assertOk()
+            ->assertSee($slotOrder->order_number)
+            ->assertSee('FR')
+            ->assertSee('aria-label="Image de prestation indisponible"', false);
+
+        $order->invoice->update(['status' => 'issued', 'amount_ttc' => '360.00', 'currency' => 'MAD']);
+        $this->actingAs($finance)
+            ->get(route('finance.invoices.index', ['status' => 'issued', 'period' => '30d']))
+            ->assertOk()
+            ->assertSee('360,00 MAD')
+            ->assertSee('À payer')
+            ->assertSee('TTC');
+    }
+
+    private function issuedInvoice(User $owner, Exhibitor $exhibitor, User $finance, string $number): Invoice
+    {
+        $order = app(OrderService::class)->requestForSlot($owner, $this->confirmedSlot($exhibitor), 'RC-ATLAS-001', 'invoice');
+        $invoice = $order->invoice;
+        $service = app(InvoiceService::class);
+        $service->upload($invoice, $finance, UploadedFile::fake()->create('facture.pdf', 20, 'application/pdf'));
+        $service->approve($invoice, $finance, [
+            'amount_ht' => '100.00', 'tax_rate' => '20.00', 'tax_amount' => '20.00', 'amount_ttc' => '120.00', 'currency' => 'EUR',
+        ]);
+        $service->send($invoice, $finance, $number);
+
+        return $invoice->fresh(['order']);
+    }
+
+    public function test_exhibitor_declares_transfer_for_issued_invoice_without_creating_payment_and_notifies_finance(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $inactiveFinance = User::factory()->create(['role' => 'finance', 'is_active' => false]);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-001');
+        $proof = UploadedFile::fake()->create('preuve.pdf', 24, 'application/pdf');
+
+        $response = $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), [
+            'transfer_date' => now()->toDateString(),
+            'bank_reference' => 'VIR-ATLAS-001',
+            'proof' => $proof,
+            'confirmation' => '1',
+        ]);
+
+        $response->assertRedirect(route('exhibitor.orders.show', $invoice->order_id));
+        $declaration = PaymentDeclaration::query()->firstOrFail();
+        $this->assertSame('pending', $declaration->status->value);
+        $this->assertSame('120.00', $invoice->fresh()->amount_ttc);
+        $this->assertDatabaseCount('payments', 0);
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), [
+            'transfer_date' => now()->toDateString(), 'confirmation' => '1',
+        ])->assertStatus(409);
+        $this->assertDatabaseCount('payment_declarations', 1);
+        Storage::disk('local')->assertExists($declaration->proof_path);
+        $this->assertSame(0, $inactiveFinance->notifications()->where('data->type', 'payment_declaration_submitted')->count());
+        $this->assertDatabaseCount('finance_mail_outbox', 1);
+        $this->actingAs($finance)->get(route('finance.payment-declarations.proof', $declaration))->assertOk();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('finance.payment-declarations.proof', $declaration))->assertForbidden();
+        $this->assertSame(1, $finance->notifications()->where('data->type', 'payment_declaration_submitted')->count());
+        $financeNotification = $finance->notifications()->where('data->type', 'payment_declaration_submitted')->firstOrFail();
+        $this->actingAs($finance)->post(route('finance.notifications.open', $financeNotification->id))
+            ->assertRedirect(route('finance.payment-declarations.show', $declaration));
+        $this->actingAs($owner)->get(route('exhibitor.orders.show', $invoice->order_id))
+            ->assertOk()->assertSee('Virement déclaré — En attente de vérification')->assertSee('120,00 EUR');
+    }
+
+    public function test_declaration_rejects_foreign_exhibitor_unissued_invoice_quote_and_paid_invoice(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        [$otherOwner] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-002');
+        $payload = ['transfer_date' => now()->toDateString(), 'confirmation' => '1'];
+
+        $this->actingAs($otherOwner)->post(route('exhibitor.payment-declarations.store', $invoice), $payload)->assertForbidden();
+        $this->actingAs($finance)->post(route('exhibitor.payment-declarations.store', $invoice), $payload)->assertForbidden();
+
+        $space = Space::query()->where('type', 'conference')->firstOrFail();
+        $unissuedSlot = Slot::query()->create([
+            'space_id' => $space->id, 'code' => 'C3-DECL-NOT-SENT', 'date' => '2027-02-04',
+            'start_time' => '12:00:00', 'end_time' => '13:00:00', 'price_excl_tax' => '1500.00',
+            'status' => 'reserved', 'exhibitor_id' => $exhibitor->id, 'title' => 'Présentation',
+        ]);
+        $requestOrder = app(OrderService::class)->requestForSlot($owner, $unissuedSlot, 'RC-ATLAS-001', 'invoice');
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $requestOrder->invoice), $payload)->assertStatus(409);
+
+        $this->actingAs($owner)->post('/exposant/devis/999/declaration-virement', $payload)->assertNotFound();
+
+        app(InvoiceService::class)->confirmPayment($invoice, $finance, null);
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), $payload)->assertStatus(409);
+        $this->assertDatabaseCount('payment_declarations', 0);
+    }
+
+    public function test_declaration_validates_date_confirmation_and_proof_type_and_accepts_private_image(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-003');
+        $url = route('exhibitor.payment-declarations.store', $invoice);
+
+        $this->actingAs($owner)->post($url, ['transfer_date' => now()->addDay()->toDateString(), 'confirmation' => '1'])->assertSessionHasErrors('transfer_date');
+        $this->actingAs($owner)->post($url, ['transfer_date' => now()->toDateString()])->assertSessionHasErrors('confirmation');
+        $this->actingAs($owner)->post($url, ['transfer_date' => now()->toDateString(), 'confirmation' => '1', 'proof' => UploadedFile::fake()->create('preuve.txt', 10, 'text/plain')])->assertSessionHasErrors('proof');
+
+        $this->actingAs($owner)->post($url, ['transfer_date' => now()->toDateString(), 'confirmation' => '1', 'proof' => UploadedFile::fake()->image('preuve.png')])->assertRedirect();
+        $declaration = PaymentDeclaration::query()->firstOrFail();
+        Storage::disk('local')->assertExists($declaration->proof_path);
+        $this->actingAs($owner)->get(route('exhibitor.payment-declarations.proof', $declaration))->assertOk();
+        $this->actingAs(User::factory()->create(['role' => 'commercial']))->get(route('exhibitor.payment-declarations.proof', $declaration))->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('exhibitor.payment-declarations.proof', $declaration))->assertForbidden();
+    }
+
+    public function test_finance_can_report_not_found_and_exhibitor_can_resubmit_without_losing_history(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-004');
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), ['transfer_date' => now()->toDateString(), 'confirmation' => '1'])->assertRedirect();
+        $first = PaymentDeclaration::query()->firstOrFail();
+
+        $this->actingAs($finance)->post(route('finance.payment-declarations.not-found', $first), [])->assertSessionHasErrors('finance_comment');
+        $this->actingAs($finance)->post(route('finance.payment-declarations.not-found', $first), ['finance_comment' => ''])->assertSessionHasErrors('finance_comment');
+        $this->actingAs($finance)->post(route('finance.payment-declarations.not-found', $first), ['finance_comment' => 'Référence non retrouvée sur le relevé.'])->assertRedirect();
+        $this->assertSame('not_found', $first->fresh()->status->value);
+        $this->assertSame('issued', $invoice->fresh()->status->value);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame(1, $owner->notifications()->where('data->type', 'payment_declaration_not_found')->count());
+
+        $notification = $owner->notifications()->where('data->type', 'payment_declaration_not_found')->firstOrFail();
+        $this->actingAs($owner)->post(route('exhibitor.notifications.open', $notification->id))
+            ->assertRedirect(route('exhibitor.orders.show', $invoice->order_id));
+        $this->assertNotNull($notification->fresh()->read_at);
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), [
+            'transfer_date' => now()->subDay()->toDateString(), 'bank_reference' => 'VIR-CORRIGE-004', 'confirmation' => '1',
+        ])->assertRedirect();
+        $this->assertDatabaseCount('payment_declarations', 2);
+        $this->assertSame('not_found', $first->fresh()->status->value);
+        $this->assertDatabaseHas('payment_declaration_events', ['payment_declaration_id' => $first->id, 'event' => 'not_found']);
+        $this->assertDatabaseHas('payment_declaration_events', ['event' => 'resubmitted']);
+    }
+
+    public function test_finance_confirmation_marks_declaration_confirmed_and_creates_one_full_payment(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-005');
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), [
+            'transfer_date' => now()->toDateString(), 'bank_reference' => 'VIR-005', 'confirmation' => '1',
+        ])->assertRedirect();
+        $declaration = PaymentDeclaration::query()->firstOrFail();
+
+        $this->actingAs($finance)->get(route('finance.payment-declarations.index', ['status' => 'pending']))
+            ->assertOk()->assertSee($invoice->invoice_number)->assertSee('Paiements à vérifier');
+        $this->actingAs($finance)->get(route('finance.payment-declarations.show', $declaration))->assertOk()->assertSee('120,00 EUR');
+        $this->actingAs($finance)->post(route('finance.payment-declarations.confirm', $declaration), [])->assertSessionHasErrors('confirmation');
+        $this->actingAs($finance)->post(route('finance.payment-declarations.confirm', $declaration), ['confirmation' => '1'])->assertRedirect();
+        $this->assertSame('confirmed', $declaration->fresh()->status->value);
+        $this->assertDatabaseHas('payments', ['order_id' => $invoice->order_id, 'status' => 'paid', 'amount' => '120.00', 'currency' => 'EUR', 'provider_reference' => 'VIR-005']);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertSame(1, $owner->notifications()->where('data->type', 'invoice_payment_confirmed')->count());
+        $this->actingAs($finance)->post(route('finance.payment-declarations.confirm', $declaration), ['confirmation' => '1'])->assertStatus(409);
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_existing_manual_finance_confirmation_synchronizes_pending_declaration(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-006');
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), ['transfer_date' => now()->toDateString(), 'confirmation' => '1'])->assertRedirect();
+        $declaration = PaymentDeclaration::query()->firstOrFail();
+
+        $this->actingAs($finance)->post(route('finance.invoices.payment.confirm', $invoice), ['confirmation' => '1'])->assertRedirect();
+        $this->assertSame('confirmed', $declaration->fresh()->status->value);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('payment_declaration_events', ['payment_declaration_id' => $declaration->id, 'event' => 'confirmed']);
+    }
+
+    public function test_commercial_sees_only_portfolio_declaration_status_and_cannot_access_proof_or_finance_actions(): void
+    {
+        Storage::fake('local');
+        [$owner, $exhibitor] = $this->exhibitorAccount();
+        [$otherOwner, $otherExhibitor] = $this->exhibitorAccount();
+        $finance = User::factory()->create(['role' => 'finance']);
+        $invoice = $this->issuedInvoice($owner, $exhibitor, $finance, 'FAC-VIR-007');
+        $otherInvoice = $this->issuedInvoice($otherOwner, $otherExhibitor, $finance, 'FAC-VIR-008');
+        $proof = UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf');
+        $this->actingAs($owner)->post(route('exhibitor.payment-declarations.store', $invoice), ['transfer_date' => now()->toDateString(), 'confirmation' => '1', 'proof' => $proof])->assertRedirect();
+        $declaration = PaymentDeclaration::query()->firstOrFail();
+
+        $this->actingAs($exhibitor->commercial)->get(route('commercial.finance.index'))
+            ->assertOk()->assertSee('Virement déclaré · en vérification')->assertDontSee($otherInvoice->invoice_number);
+        $this->actingAs($exhibitor->commercial)->get(route('commercial.finance.show', $invoice->order_id))
+            ->assertOk()->assertSee('Virement déclaré — en vérification Finance')->assertDontSee('Télécharger le justificatif');
+        $this->actingAs($exhibitor->commercial)->get(route('finance.payment-declarations.proof', $declaration))->assertForbidden();
+        $this->actingAs($exhibitor->commercial)->post(route('finance.payment-declarations.confirm', $declaration), ['confirmation' => '1'])->assertForbidden();
+        $this->actingAs($otherExhibitor->commercial)->get(route('commercial.finance.show', $invoice->order_id))->assertNotFound();
     }
 }
 

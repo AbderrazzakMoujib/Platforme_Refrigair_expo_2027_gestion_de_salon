@@ -51,4 +51,9 @@ class Order extends Model
     {
         return $this->hasOne(Invoice::class);
     }
+
+    public function paymentDeclarations(): HasMany
+    {
+        return $this->hasMany(PaymentDeclaration::class);
+    }
 }

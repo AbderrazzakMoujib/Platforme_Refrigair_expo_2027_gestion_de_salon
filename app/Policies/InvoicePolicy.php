@@ -11,15 +11,14 @@ class InvoicePolicy
     public function view(User $user, Invoice $invoice): bool
     {
         return $user->is_active && (
-            $user->hasAdministratorPermissions()
-            || $user->role?->value === 'finance'
+            $user->role?->value === 'finance'
             || ($user->role?->value === 'exposant' && $invoice->order?->exhibitor?->user_id === $user->id)
         );
     }
 
     public function manage(User $user, Invoice $invoice): bool
     {
-        return $user->is_active && ($user->hasAdministratorPermissions() || $user->role?->value === 'finance');
+        return $user->is_active && $user->role?->value === 'finance';
     }
 
     public function download(User $user, Invoice $invoice): bool

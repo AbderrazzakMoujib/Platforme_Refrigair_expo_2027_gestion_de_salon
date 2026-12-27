@@ -106,6 +106,34 @@
         @case('eye')
             <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
             @break
+        @case('plus')
+            <path d="M12 5v14M5 12h14"/>
+            @break
+        @case('search')
+            <circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>
+            @break
+        @case('filter')
+            <path d="M4 5h16l-6.5 7.5V19l-3-1.5v-5L4 5Z"/>
+            @break
+        @case('check-circle')
+            <circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>
+            @break
+        @case('building')
+            <path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/>
+            @break
+        @case('info')
+            <circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>
+            @break
+        @case('arrow-left')
+            <path d="m12 19-7-7 7-7M5 12h14"/>
+            @break
+        @case('arrow-right')
+            <path d="m12 5 7 7-7 7M19 12H5"/>
+            @break
+        @case('refresh')
+            <path d="M20 7v5h-5M4 17v-5h5"/>
+            <path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/>
+            @break
 
         @default
             <circle cx="12" cy="12" r="9"/>

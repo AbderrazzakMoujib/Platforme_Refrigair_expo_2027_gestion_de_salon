@@ -292,6 +292,11 @@ Route::middleware(['auth', 'role:admin,responsable_technique'])->prefix('admin')
 
 Route::middleware(['auth', 'role:finance'])->prefix('finance')->name('finance.')->group(function (): void {
     Route::get('/dashboard', FinanceDashboardController::class)->name('dashboard');
+    Route::get('/paiements-a-verifier', [\App\Http\Controllers\Finance\PaymentDeclarationController::class, 'index'])->name('payment-declarations.index');
+    Route::get('/paiements-a-verifier/{declaration}', [\App\Http\Controllers\Finance\PaymentDeclarationController::class, 'show'])->whereNumber('declaration')->name('payment-declarations.show');
+    Route::get('/paiements-a-verifier/{declaration}/justificatif', [\App\Http\Controllers\Finance\PaymentDeclarationController::class, 'proof'])->whereNumber('declaration')->name('payment-declarations.proof');
+    Route::post('/paiements-a-verifier/{declaration}/confirmer', [\App\Http\Controllers\Finance\PaymentDeclarationController::class, 'confirm'])->whereNumber('declaration')->name('payment-declarations.confirm');
+    Route::post('/paiements-a-verifier/{declaration}/non-retrouve', [\App\Http\Controllers\Finance\PaymentDeclarationController::class, 'notFound'])->whereNumber('declaration')->name('payment-declarations.not-found');
     Route::get('/factures', [\App\Http\Controllers\Finance\InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('/factures/{invoice}', [\App\Http\Controllers\Finance\InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
     Route::get('/factures/{invoice}/demande.pdf', [\App\Http\Controllers\Finance\InvoiceController::class, 'downloadRequestSummary'])->whereNumber('invoice')->name('invoices.request-summary');
@@ -372,6 +377,7 @@ Route::get('/admin/badges/verify/{token}', [BadgeController::class, 'verify'])
 
 Route::middleware(['auth', 'role:commercial'])->group(function (): void {
     Route::get('/commercial/suivi-financier', [\App\Http\Controllers\CommercialFinanceController::class, 'index'])->name('commercial.finance.index');
+    Route::get('/commercial/suivi-financier/{order}', [\App\Http\Controllers\CommercialFinanceController::class, 'show'])->whereNumber('order')->name('commercial.finance.show');
     Route::get('/commercial/demandes-sponsoring', [CommercialSponsorshipController::class, 'index'])->name('commercial.sponsorship.index');
     Route::get('/commercial/demandes-sponsoring/{sponsorshipRequest}', [CommercialSponsorshipController::class, 'show'])->whereNumber('sponsorshipRequest')->name('commercial.sponsorship.show');
     Route::patch('/commercial/demandes-sponsoring/{sponsorshipRequest}/statut', [CommercialSponsorshipController::class, 'updateStatus'])->whereNumber('sponsorshipRequest')->name('commercial.sponsorship.status');
@@ -651,6 +657,7 @@ Route::middleware(['auth', 'role:exposant'])->group(function (): void {
     Route::post('/exposant/sponsoring', [ExhibitorSponsorshipController::class, 'store'])->middleware('throttle:10,1')->name('exhibitor.sponsorship.store');
     Route::get('/exposant/sponsoring/{sponsorshipRequest}', [ExhibitorSponsorshipController::class, 'show'])->whereNumber('sponsorshipRequest')->name('exhibitor.sponsorship.show');
     Route::get('/exposant/devis', [ExhibitorOrderController::class, 'index'])->name('exhibitor.quotes.index');
+    Route::get('/exposant/devis/commandes/{order}', [ExhibitorOrderController::class, 'showOrder'])->whereNumber('order')->name('exhibitor.orders.show');
     Route::post('/exposant/devis/reservations/{slot}', [ExhibitorOrderController::class, 'requestForSlot'])->whereNumber('slot')->middleware('throttle:10,1')->name('exhibitor.quotes.request.slot');
     Route::post('/exposant/devis/equipements/{equipmentRequest}', [ExhibitorOrderController::class, 'requestForEquipment'])->whereNumber('equipmentRequest')->middleware('throttle:10,1')->name('exhibitor.quotes.request.equipment');
     Route::post('/exposant/devis/{quote}/demander-facture', [ExhibitorOrderController::class, 'requestInvoiceFromQuote'])->whereNumber('quote')->middleware('throttle:10,1')->name('exhibitor.quotes.request.invoice');
@@ -659,6 +666,8 @@ Route::middleware(['auth', 'role:exposant'])->group(function (): void {
     Route::get('/exposant/devis/{quote}/documents/{document}/visualiser', [ExhibitorOrderController::class, 'previewDocument'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('exhibitor.quotes.document.preview');
     Route::get('/exposant/factures/{invoice}/documents/{document}', [ExhibitorOrderController::class, 'downloadInvoice'])->where(['invoice' => '[0-9]+', 'document' => '[0-9]+'])->name('exhibitor.invoices.document');
     Route::get('/exposant/factures/{invoice}/documents/{document}/visualiser', [ExhibitorOrderController::class, 'previewInvoice'])->where(['invoice' => '[0-9]+', 'document' => '[0-9]+'])->name('exhibitor.invoices.document.preview');
+    Route::post('/exposant/factures/{invoice}/declaration-virement', [\App\Http\Controllers\ExhibitorPaymentDeclarationController::class, 'store'])->whereNumber('invoice')->middleware('throttle:5,1')->name('exhibitor.payment-declarations.store');
+    Route::get('/exposant/declarations-virement/{declaration}/justificatif', [\App\Http\Controllers\ExhibitorPaymentDeclarationController::class, 'proof'])->whereNumber('declaration')->name('exhibitor.payment-declarations.proof');
     Route::post('/exposant/devis/{quote}/accepter', [ExhibitorOrderController::class, 'accept'])->whereNumber('quote')->name('exhibitor.quotes.accept');
     Route::post('/exposant/devis/{quote}/signaler-probleme', [ExhibitorOrderController::class, 'requestCorrection'])->whereNumber('quote')->middleware('throttle:10,1')->name('exhibitor.quotes.correction');
     Route::get('/exposant/publication-reseaux', [ExhibitorSocialPublicationController::class, 'edit'])->name('exhibitor.social-publication.edit');
