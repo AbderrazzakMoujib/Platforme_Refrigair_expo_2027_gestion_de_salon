@@ -917,6 +917,8 @@ class OrderWorkflowTest extends TestCase
         $item = $request->items()->firstOrFail();
         $item->equipment()->update(['image_path' => 'equipment/vitrine.jpg']);
         Storage::disk('public')->put('equipment/vitrine.jpg', 'test-image');
+        $exhibitor->update(['logo' => 'logos/exhibitor-finance.png']);
+        Storage::disk('public')->put('logos/exhibitor-finance.png', 'test-logo');
         $order = app(OrderService::class)->requestForEquipment($owner, $request, 'RC-ATLAS-001', 'invoice');
         $order->invoice->update(['invoice_number' => 'FAC-COMMERCIAL-2027-009']);
 
@@ -925,6 +927,7 @@ class OrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee($order->order_number)
             ->assertSee('Comptoir')
+            ->assertSee(Storage::disk('public')->url('logos/exhibitor-finance.png'), false)
             ->assertSee(Storage::disk('public')->url('equipment/vitrine.jpg'), false)
             ->assertSee(route('commercial.finance.show', $order), false);
 
@@ -1025,6 +1028,16 @@ class OrderWorkflowTest extends TestCase
             ->assertSee(Storage::disk('public')->url('equipment/vitrine-finance.jpg'), false)
             ->assertSee('À déterminer')
             ->assertSee(route('finance.invoices.show', $order->invoice), false);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('admin.invoices.index'))
+            ->assertOk()
+            ->assertSee('Logo de Froid Atlas')
+            ->assertSee(Storage::disk('public')->url('logos/atlas-finance.png'), false)
+            ->assertSee($exhibitor->commercial->name)
+            ->assertSee('Image de Vitrine de comptoir')
+            ->assertSee(Storage::disk('public')->url('equipment/vitrine-finance.jpg'), false);
 
         $this->actingAs($finance)
             ->get(route('finance.invoices.index'))

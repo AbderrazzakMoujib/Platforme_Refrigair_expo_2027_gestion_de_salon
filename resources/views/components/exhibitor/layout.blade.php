@@ -37,6 +37,12 @@
             'active' => request()->routeIs('exhibitor.catalog-profile.*'),
         ],
         [
+            'label' => 'Options de visibilité',
+            'icon' => 'camera',
+            'url' => route('exhibitor.visibility-options.index'),
+            'active' => request()->routeIs('exhibitor.visibility-options.*'),
+        ],
+        [
             'label' => 'Ma publication sur les réseaux sociaux',
             'icon' => 'megaphone',
             'url' => route('exhibitor.social-publication.edit'),
@@ -61,7 +67,7 @@
             'active' => request()->routeIs('exhibitor.stand-options.*'),
         ]] : []),
         [
-            'label' => 'Mes devis',
+            'label' => 'Devis & Factures',
             'icon' => 'file-pdf',
             'url' => route('exhibitor.quotes.index'),
             'active' => request()->routeIs('exhibitor.quotes.*'),

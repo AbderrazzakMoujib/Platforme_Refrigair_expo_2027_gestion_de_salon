@@ -61,7 +61,15 @@ class OrderController extends Controller
             'status' => ['nullable', 'in:requested,approved,issued,refused,paid,unpaid'],
             'search' => ['nullable', 'string', 'max:150'],
         ]);
-        $query = Invoice::query()->with(['order.exhibitor:id,company_name,email,commercial_id', 'order.items', 'order.payment', 'events']);
+        $query = Invoice::query()->with([
+            'order.exhibitor:id,company_name,email,commercial_id,logo',
+            'order.exhibitor.commercial:id,name',
+            'order.items.equipmentRequestItem.equipment:id,image_path',
+            'order.items.visibilityOption:id,image_path',
+            'order.items.slot.space:id,name',
+            'order.payment',
+            'events',
+        ]);
         if (filled($filters['status'] ?? null)) {
             if ($filters['status'] === 'paid') {
                 $query->whereHas('order.payment', fn ($payment) => $payment->where('status', 'paid'));
@@ -80,9 +88,25 @@ class OrderController extends Controller
             });
         }
 
+        $invoices = $query->latest()->paginate(20)->withQueryString();
+        $invoices->getCollection()->each(function (Invoice $invoice): void {
+            $logo = $invoice->order?->exhibitor?->logo;
+            $invoice->order?->exhibitor?->setAttribute('validated_logo_url', $logo && Storage::disk('public')->exists($logo)
+                ? Storage::disk('public')->url($logo)
+                : null);
+
+            $invoice->order?->items->each(function ($item): void {
+                $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
+                    ?? $item->visibilityOption?->image_path;
+                $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
+                    ? Storage::disk('public')->url($path)
+                    : null);
+            });
+        });
+
         return view('admin.quotes.invoices', [
             ...$this->layoutData($request),
-            'invoices' => $query->latest()->paginate(20)->withQueryString(),
+            'invoices' => $invoices,
             'filters' => $filters,
         ]);
     }

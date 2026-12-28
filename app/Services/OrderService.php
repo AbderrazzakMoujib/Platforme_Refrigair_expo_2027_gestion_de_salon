@@ -11,12 +11,15 @@ use App\Models\Exhibitor;
 use App\Models\FinanceMailOutbox;
 use App\Models\Invoice;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Quote;
 use App\Models\QuoteDocument;
 use App\Models\QuoteMessage;
 use App\Models\Slot;
 use App\Models\User;
+use App\Models\VisibilityOption;
 use App\Support\ConfirmedFinancialAmounts;
+use App\Support\ExhibitorPricing;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -118,6 +121,96 @@ class OrderService
             ])->all();
 
             return $this->createRequest($user, $exhibitor, $rcNumber, $currency, $lines, $countryCode, $requestType);
+        });
+    }
+
+    /** Create a normal Finance invoice request from active visibility services. */
+    public function requestForVisibilityOptions(User $user, array $optionIds, string $rcNumber): Order
+    {
+        $ids = array_map('intval', $optionIds);
+        if ($ids === [] || count($ids) !== count(array_unique($ids)) || min($ids) < 1) {
+            throw ValidationException::withMessages([
+                'option_ids' => 'Sélectionnez au moins une option de visibilité valide, sans doublon.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($user, $ids, $rcNumber): Order {
+            abort_unless($user->is_active && $user->role?->value === 'exposant', 403);
+
+            $exhibitor = Exhibitor::query()
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $currency = ExhibitorPricing::currency($exhibitor);
+            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
+
+            $options = VisibilityOption::query()
+                ->active()
+                ->whereIn('id', $ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($options->count() !== count($ids)) {
+                throw ValidationException::withMessages([
+                    'option_ids' => 'Une ou plusieurs options ne sont plus disponibles. Actualisez la page et réessayez.',
+                ]);
+            }
+
+            foreach ($options as $option) {
+                $price = $currency === 'MAD' ? $option->price_mad : $option->price_eur;
+                if (! is_numeric($price) || (float) $price <= 0) {
+                    throw ValidationException::withMessages([
+                        'option_ids' => 'Tarif indisponible dans la devise applicable. Configurez le tarif avant de réessayer.',
+                    ]);
+                }
+            }
+
+            $alreadyRequested = OrderItem::query()
+                ->whereIn('visibility_option_id', $ids)
+                ->whereHas('order', fn ($order) => $order
+                    ->where('exhibitor_id', $exhibitor->id)
+                    ->where('status', '!=', OrderStatus::Cancelled->value))
+                ->with('visibilityOption:id,name')
+                ->get();
+
+            if ($alreadyRequested->isNotEmpty()) {
+                $names = $alreadyRequested->pluck('visibilityOption.name')->filter()->unique()->implode(', ');
+                throw ValidationException::withMessages([
+                    'option_ids' => 'Une demande active existe déjà pour : '.($names !== '' ? $names : 'une option sélectionnée').'. Consultez Devis & Factures avant de créer une nouvelle demande.',
+                ]);
+            }
+
+            $lines = $options->map(function (VisibilityOption $option) use ($currency): array {
+                $price = $currency === 'MAD' ? $option->price_mad : $option->price_eur;
+
+                return [
+                    'source' => ['visibility_option_id' => $option->id],
+                    'description' => $option->name,
+                    'quantity' => 1,
+                    'snapshot' => [
+                        'kind' => 'visibility_option',
+                        'visibility_option_id' => $option->id,
+                        'slug' => $option->slug,
+                        'name' => $option->name,
+                        'description' => $option->description,
+                        'source_unit_amount' => $price,
+                        'source_price_basis' => 'HT',
+                        'currency' => $currency,
+                        'image_path' => $option->image_path,
+                    ],
+                ];
+            })->all();
+
+            return $this->createRequest(
+                $user,
+                $exhibitor,
+                $rcNumber,
+                $currency,
+                $lines,
+                $exhibitor->country_code,
+                'invoice',
+            );
         });
     }
 

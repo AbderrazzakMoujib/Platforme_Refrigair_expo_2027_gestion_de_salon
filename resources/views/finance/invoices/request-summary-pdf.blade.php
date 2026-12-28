@@ -73,7 +73,8 @@
             <tr>
                 <td><strong>{{ $item->description }}</strong>
                     @if ($item->slot)<br><span class="muted">{{ $item->slot->space?->name }} · {{ $item->slot->code }} · {{ $item->slot->date?->format('d/m/Y') }} · {{ substr($item->slot->start_time, 0, 5) }}–{{ substr($item->slot->end_time, 0, 5) }}</span>
-                    @elseif ($item->equipmentRequestItem)<br><span class="muted">Demande d’équipement #{{ $snapshot['equipment_request_id'] ?? $item->equipmentRequestItem->equipment_request_id }}</span>@endif
+                    @elseif ($item->equipmentRequestItem)<br><span class="muted">Demande d’équipement #{{ $snapshot['equipment_request_id'] ?? $item->equipmentRequestItem->equipment_request_id }}</span>
+                    @elseif ($item->visibilityOption)<br><span class="muted">Option de visibilité · tarif HT de référence</span>@endif
                 </td>
                 <td class="right">{{ $item->quantity }}</td>
                 <td class="right">@if (is_numeric($unit) && (float) $unit > 0){{ number_format((float) $unit, 2, ',', ' ') }} {{ $item->currency }}<br><span class="muted">{{ filled($snapshot['source_price_basis'] ?? null) ? strtoupper($snapshot['source_price_basis']) : 'Base fiscale à confirmer' }}</span>@else Tarif à confirmer @endif</td>

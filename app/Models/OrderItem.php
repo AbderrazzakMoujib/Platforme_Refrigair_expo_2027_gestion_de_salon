@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class OrderItem extends Model
 {
     protected $fillable = [
-        'order_id', 'slot_id', 'equipment_request_item_id', 'description', 'quantity',
+        'order_id', 'slot_id', 'equipment_request_item_id', 'visibility_option_id', 'description', 'quantity',
         'unit_price_ht', 'subtotal_ht', 'tax_rate', 'tax_amount', 'total_ttc',
         'currency', 'source_snapshot',
     ];
@@ -29,7 +29,11 @@ class OrderItem extends Model
     protected static function booted(): void
     {
         static::saving(function (OrderItem $item): void {
-            if (($item->slot_id === null) === ($item->equipment_request_item_id === null)) {
+            $sourceCount = (int) ($item->slot_id !== null)
+                + (int) ($item->equipment_request_item_id !== null)
+                + (int) ($item->visibility_option_id !== null);
+
+            if ($sourceCount !== 1) {
                 throw new \LogicException('An order item must reference exactly one supported source.');
             }
 
@@ -53,5 +57,10 @@ class OrderItem extends Model
     public function equipmentRequestItem(): BelongsTo
     {
         return $this->belongsTo(EquipmentRequestItem::class);
+    }
+
+    public function visibilityOption(): BelongsTo
+    {
+        return $this->belongsTo(VisibilityOption::class);
     }
 }

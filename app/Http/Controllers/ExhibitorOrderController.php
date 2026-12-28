@@ -37,6 +37,7 @@ class ExhibitorOrderController extends Controller
             ->with([
                 'items.slot.space',
                 'items.equipmentRequestItem.equipment',
+                'items.visibilityOption',
                 'quote.events.actor',
                 'quote.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
                 'quote.messages.sender',
@@ -130,7 +131,8 @@ class ExhibitorOrderController extends Controller
 
         $orders->getCollection()->each(function (Order $order): void {
             $order->items->each(function ($item): void {
-                $path = $item->equipmentRequestItem?->equipment?->image_path;
+                $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
+                    ?? $item->visibilityOption?->image_path;
                 $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                     ? Storage::disk('public')->url($path)
                     : null);
@@ -171,6 +173,7 @@ class ExhibitorOrderController extends Controller
             'exhibitor',
             'items.slot.space',
             'items.equipmentRequestItem.equipment',
+            'items.visibilityOption',
             'quote.events.actor',
             'quote.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
             'quote.messages.sender',
@@ -182,7 +185,8 @@ class ExhibitorOrderController extends Controller
         ]);
 
         $order->items->each(function ($item): void {
-            $path = $item->equipmentRequestItem?->equipment?->image_path;
+            $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
+                ?? $item->visibilityOption?->image_path;
             $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                 ? Storage::disk('public')->url($path)
                 : null);

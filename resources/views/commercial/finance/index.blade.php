@@ -147,7 +147,16 @@
                             @endphp
                             <tr class="align-top transition hover:bg-slate-50/70">
                                 <td class="px-5 py-4">
-                                    <div class="flex items-center gap-2"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700"><x-admin.icon name="building" class="size-4" /></span><p class="font-extrabold text-[#0F2347]">{{ $order->exhibitor->company_name }}</p></div>
+                                    <div class="flex min-w-0 items-center gap-2.5">
+                                        <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-white text-blue-700 shadow-sm">
+                                            @if ($order->exhibitor->validated_logo_url)
+                                                <img src="{{ $order->exhibitor->validated_logo_url }}" alt="Logo de {{ $order->exhibitor->company_name }}" class="h-full w-full object-contain p-1" loading="lazy">
+                                            @else
+                                                <x-admin.icon name="building" class="size-4" />
+                                            @endif
+                                        </span>
+                                        <p class="min-w-0 truncate font-extrabold text-[#0F2347]">{{ $order->exhibitor->company_name }}</p>
+                                    </div>
                                     <p class="mt-1 text-xs text-slate-500">{{ $order->order_number }} <span class="px-1 text-slate-300">·</span> {{ $order->created_at?->format('d/m/Y') }}</p>
                                 </td>
                                 <td class="px-5 py-4">
@@ -155,6 +164,8 @@
                                         <span class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
                                             @if ($firstItem?->product_image_url)
                                                 <img src="{{ $firstItem->product_image_url }}" alt="Image de {{ $firstItem->description }}" class="h-full w-full object-contain p-1" loading="lazy">
+                                            @elseif ($firstItem?->visibilityOption)
+                                                <x-admin.icon name="camera" class="size-5" />
                                             @elseif ($firstItem?->slot)
                                                 <x-admin.icon name="calendar" class="size-5" />
                                             @else
@@ -237,10 +248,19 @@
                     <article class="p-4 sm:p-5">
                         <div class="flex items-start gap-3">
                             <span class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
-                                @if ($firstItem?->product_image_url)<img src="{{ $firstItem->product_image_url }}" alt="Image de {{ $firstItem->description }}" class="h-full w-full object-contain p-1" loading="lazy">@elseif ($firstItem?->slot)<x-admin.icon name="calendar" class="size-5" />@else<x-admin.icon name="box" class="size-5" />@endif
+                                @if ($firstItem?->product_image_url)<img src="{{ $firstItem->product_image_url }}" alt="Image de {{ $firstItem->description }}" class="h-full w-full object-contain p-1" loading="lazy">@elseif ($firstItem?->visibilityOption)<x-admin.icon name="camera" class="size-5" />@elseif ($firstItem?->slot)<x-admin.icon name="calendar" class="size-5" />@else<x-admin.icon name="box" class="size-5" />@endif
                             </span>
                             <div class="min-w-0 flex-1">
-                                <p class="font-extrabold text-[#0F2347]">{{ $order->exhibitor->company_name }}</p>
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <span class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white text-blue-700 shadow-sm">
+                                        @if ($order->exhibitor->validated_logo_url)
+                                            <img src="{{ $order->exhibitor->validated_logo_url }}" alt="Logo de {{ $order->exhibitor->company_name }}" class="h-full w-full object-contain p-1" loading="lazy">
+                                        @else
+                                            <x-admin.icon name="building" class="size-4" />
+                                        @endif
+                                    </span>
+                                    <p class="min-w-0 truncate font-extrabold text-[#0F2347]">{{ $order->exhibitor->company_name }}</p>
+                                </div>
                                 <p class="mt-1 text-xs text-slate-500">{{ $order->order_number }} · {{ $order->created_at?->format('d/m/Y') }}</p>
                             </div>
                         </div>

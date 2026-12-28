@@ -61,6 +61,8 @@
                                         <img src="{{ $item->product_image_url }}" alt="Image de {{ $item->description }}" class="h-full w-full object-contain p-1" loading="lazy">
                                     @elseif ($item->slot)
                                         <x-admin.icon name="calendar" class="size-6" />
+                                    @elseif ($item->visibilityOption)
+                                        <x-admin.icon name="camera" class="size-6" />
                                     @else
                                         <x-admin.icon name="box" class="size-6" />
                                     @endif
@@ -70,6 +72,8 @@
                                     @if ($item->slot?->space)<p class="mt-1 text-xs text-slate-500">{{ $item->slot->space->name }} · {{ $item->slot->code }}</p>@endif
                                     <p class="mt-1 text-sm text-slate-600">Quantité : <span class="font-bold">{{ $item->quantity }}</span></p>
                                     @if ($item->unit_price_ht !== null)<p class="mt-1 text-xs text-slate-500">Prix unitaire enregistré : {{ number_format((float) $item->unit_price_ht, 2, ',', ' ') }} {{ $item->currency }}</p>@endif
+                                    @php($referenceAmount = $item->source_snapshot['source_unit_amount'] ?? null)
+                                    @if ($item->visibilityOption && is_numeric($referenceAmount))<p class="mt-1 text-xs font-semibold text-blue-700">Tarif HT de référence : {{ number_format((float) $referenceAmount, 2, ',', ' ') }} {{ $item->currency }} · montant non confirmé</p>@endif
                                 </div>
                             </div>
                         @empty

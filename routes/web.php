@@ -35,6 +35,7 @@ use App\Http\Controllers\Admin\SocialPublicationController as AdminSocialPublica
 use App\Http\Controllers\CommercialSocialPublicationController;
 use App\Http\Controllers\ExhibitorSocialPublicationController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\VisibilityOptionController as AdminVisibilityOptionController;
 use App\Http\Controllers\Admin\FinanceManagerController;
 use App\Http\Controllers\Finance\DashboardController as FinanceDashboardController;
 use App\Http\Controllers\Finance\QuoteController as FinanceQuoteController;
@@ -90,6 +91,10 @@ Route::middleware(['auth', 'role:admin,responsable_technique'])->prefix('admin')
     Route::post('/devis/{quote}/envoyer', [AdminOrderController::class, 'send'])->whereNumber('quote')->name('quotes.send');
     Route::get('/devis/{quote}/documents/{document}', [AdminOrderController::class, 'downloadDocument'])->where(['quote' => '[0-9]+', 'document' => '[0-9]+'])->name('quotes.document.download');
     Route::get('/factures', [AdminOrderController::class, 'invoices'])->name('invoices.index');
+    Route::get('/options-visibilite', [AdminVisibilityOptionController::class, 'index'])->name('visibility-options.index');
+    Route::get('/options-visibilite/{visibilityOption}/edit', [AdminVisibilityOptionController::class, 'edit'])->whereNumber('visibilityOption')->name('visibility-options.edit');
+    Route::put('/options-visibilite/{visibilityOption}', [AdminVisibilityOptionController::class, 'update'])->whereNumber('visibilityOption')->name('visibility-options.update');
+    Route::patch('/options-visibilite/{visibilityOption}/statut', [AdminVisibilityOptionController::class, 'toggle'])->whereNumber('visibilityOption')->name('visibility-options.toggle');
     Route::get('/publications-exposants', [AdminSocialPublicationController::class, 'index'])->name('social-publications.index');
     Route::get('/publications-exposants/{exhibitor}/logo', [AdminSocialPublicationController::class, 'logo'])->whereNumber('exhibitor')->name('social-publications.logo');
     Route::get('/publications-exposants/{exhibitor}', [AdminSocialPublicationController::class, 'show'])->whereNumber('exhibitor')->name('social-publications.show');
@@ -657,6 +662,10 @@ Route::middleware(['auth', 'role:exposant'])->group(function (): void {
     Route::post('/exposant/sponsoring', [ExhibitorSponsorshipController::class, 'store'])->middleware('throttle:10,1')->name('exhibitor.sponsorship.store');
     Route::get('/exposant/sponsoring/{sponsorshipRequest}', [ExhibitorSponsorshipController::class, 'show'])->whereNumber('sponsorshipRequest')->name('exhibitor.sponsorship.show');
     Route::get('/exposant/devis', [ExhibitorOrderController::class, 'index'])->name('exhibitor.quotes.index');
+    Route::get('/exposant/options-visibilite', [\App\Http\Controllers\ExhibitorVisibilityOptionController::class, 'index'])
+        ->name('exhibitor.visibility-options.index');
+    Route::post('/exposant/options-visibilite', [\App\Http\Controllers\ExhibitorVisibilityOptionController::class, 'store'])
+        ->middleware('throttle:5,1')->name('exhibitor.visibility-options.store');
     Route::get('/exposant/devis/commandes/{order}', [ExhibitorOrderController::class, 'showOrder'])->whereNumber('order')->name('exhibitor.orders.show');
     Route::post('/exposant/devis/reservations/{slot}', [ExhibitorOrderController::class, 'requestForSlot'])->whereNumber('slot')->middleware('throttle:10,1')->name('exhibitor.quotes.request.slot');
     Route::post('/exposant/devis/equipements/{equipmentRequest}', [ExhibitorOrderController::class, 'requestForEquipment'])->whereNumber('equipmentRequest')->middleware('throttle:10,1')->name('exhibitor.quotes.request.equipment');

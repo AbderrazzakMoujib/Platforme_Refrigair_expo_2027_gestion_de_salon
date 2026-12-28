@@ -118,6 +118,18 @@
         @case('check-circle')
             <circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>
             @break
+        @case('check')
+            <path d="m5 12 4 4L19 6"/>
+            @break
+        @case('x')
+            <path d="m18 6-12 12M6 6l12 12"/>
+            @break
+        @case('edit')
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+            @break
+        @case('currency-euro')
+            <circle cx="12" cy="12" r="9"/><path d="M16 7.5a4.5 4.5 0 0 0-6 4.5 4.5 4.5 0 0 0 6 4.5M7 10h7m-7 4h7"/>
+            @break
         @case('building')
             <path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/>
             @break

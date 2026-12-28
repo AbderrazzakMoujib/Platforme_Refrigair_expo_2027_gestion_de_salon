@@ -28,8 +28,9 @@ class CommercialFinanceController extends Controller
                 $query->whereHas('quote')->orWhereHas('invoice');
             })
             ->with([
-                'exhibitor:id,company_name,commercial_id',
+                'exhibitor:id,company_name,commercial_id,logo',
                 'items.equipmentRequestItem.equipment:id,image_path',
+                'items.visibilityOption:id,name,image_path',
                 'items.slot.space:id,name',
                 'quote',
                 'invoice',
@@ -81,8 +82,14 @@ class CommercialFinanceController extends Controller
 
         $orders = $query->latest()->paginate(15)->withQueryString();
         $orders->getCollection()->each(function (Order $order): void {
+            $logo = $order->exhibitor?->logo;
+            $order->exhibitor?->setAttribute('validated_logo_url', $logo && Storage::disk('public')->exists($logo)
+                ? Storage::disk('public')->url($logo)
+                : null);
+
             $order->items->each(function ($item): void {
-                $path = $item->equipmentRequestItem?->equipment?->image_path;
+                $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
+                    ?? $item->visibilityOption?->image_path;
                 $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                     ? Storage::disk('public')->url($path)
                     : null);
@@ -116,6 +123,7 @@ class CommercialFinanceController extends Controller
             ->with([
                 'exhibitor:id,company_name,commercial_id,contact_name,email,phone,country_code,rc_number',
                 'items.equipmentRequestItem.equipment:id,image_path',
+                'items.visibilityOption:id,name,image_path',
                 'items.slot.space:id,name',
                 'quote.events.actor:id,name',
                 'invoice.events.actor:id,name',
@@ -125,7 +133,8 @@ class CommercialFinanceController extends Controller
             ->findOrFail($order->id);
 
         $order->items->each(function ($item): void {
-            $path = $item->equipmentRequestItem?->equipment?->image_path;
+            $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
+                ?? $item->visibilityOption?->image_path;
             $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                 ? Storage::disk('public')->url($path)
                 : null);

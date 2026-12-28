@@ -181,6 +181,8 @@
                                         <span @if (! $firstItem?->product_image_url) role="img" aria-label="Image de prestation indisponible" @endif class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
                                             @if ($firstItem?->product_image_url)
                                                 <img src="{{ $firstItem->product_image_url }}" alt="Image de {{ $firstItem->description }}" class="h-full w-full object-contain p-1" loading="lazy">
+                                            @elseif ($firstItem?->visibilityOption)
+                                                <x-admin.icon name="camera" class="size-5" />
                                             @elseif ($firstItem?->slot)
                                                 <x-admin.icon name="calendar" class="size-5" />
                                             @else
@@ -232,7 +234,7 @@
                     <article class="p-4 sm:p-5">
                         <div class="flex items-start gap-3">
                             <span @if (! $firstItem?->product_image_url) role="img" aria-label="Image de prestation indisponible" @endif class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
-                                @if ($firstItem?->product_image_url)<img src="{{ $firstItem->product_image_url }}" alt="Image de {{ $firstItem->description }}" class="h-full w-full object-contain p-1" loading="lazy">@elseif ($firstItem?->slot)<x-admin.icon name="calendar" class="size-5" />@else<x-admin.icon name="box" class="size-5" />@endif
+                                @if ($firstItem?->product_image_url)<img src="{{ $firstItem->product_image_url }}" alt="Image de {{ $firstItem->description }}" class="h-full w-full object-contain p-1" loading="lazy">@elseif ($firstItem?->visibilityOption)<x-admin.icon name="camera" class="size-5" />@elseif ($firstItem?->slot)<x-admin.icon name="calendar" class="size-5" />@else<x-admin.icon name="box" class="size-5" />@endif
                             </span>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2">

@@ -117,6 +117,12 @@
                     'active' => request()->routeIs('admin.invoices.*'),
                 ],
                 [
+                    'label' => 'Options de visibilitÃ©',
+                    'icon' => 'camera',
+                    'route' => 'admin.visibility-options.index',
+                    'active' => request()->routeIs('admin.visibility-options.*'),
+                ],
+                [
                     'label' => 'Badges',
                     'icon' => 'badge',
                     'route' => 'admin.badges.index',
