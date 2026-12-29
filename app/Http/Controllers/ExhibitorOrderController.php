@@ -38,6 +38,7 @@ class ExhibitorOrderController extends Controller
                 'items.slot.space',
                 'items.equipmentRequestItem.equipment',
                 'items.visibilityOption',
+                'items.cateringOrderItem.product',
                 'quote.events.actor',
                 'quote.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
                 'quote.messages.sender',
@@ -132,7 +133,7 @@ class ExhibitorOrderController extends Controller
         $orders->getCollection()->each(function (Order $order): void {
             $order->items->each(function ($item): void {
                 $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
-                    ?? $item->visibilityOption?->image_path;
+                    ?? $item->visibilityOption?->image_path ?? $item->cateringOrderItem?->product?->image_path;
                 $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                     ? Storage::disk('public')->url($path)
                     : null);
@@ -174,6 +175,7 @@ class ExhibitorOrderController extends Controller
             'items.slot.space',
             'items.equipmentRequestItem.equipment',
             'items.visibilityOption',
+            'items.cateringOrderItem.product',
             'quote.events.actor',
             'quote.documents' => fn ($query) => $query->whereNotNull('sent_at')->orderBy('version'),
             'quote.messages.sender',
@@ -186,7 +188,7 @@ class ExhibitorOrderController extends Controller
 
         $order->items->each(function ($item): void {
             $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
-                ?? $item->visibilityOption?->image_path;
+                ?? $item->visibilityOption?->image_path ?? $item->cateringOrderItem?->product?->image_path;
             $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                 ? Storage::disk('public')->url($path)
                 : null);

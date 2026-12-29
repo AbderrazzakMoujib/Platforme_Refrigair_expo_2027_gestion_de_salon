@@ -98,6 +98,11 @@ class Exhibitor extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function cateringOrders(): HasMany
+    {
+        return $this->hasMany(CateringOrder::class);
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasManyThrough(Invoice::class, Order::class);

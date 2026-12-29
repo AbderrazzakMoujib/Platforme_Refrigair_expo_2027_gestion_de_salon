@@ -40,6 +40,12 @@
             'active' => request()->routeIs('commercial.sponsorship.*'),
         ],
         [
+            'label' => 'Précommandes',
+            'icon' => 'layers',
+            'route' => 'commercial.catering.orders.index',
+            'active' => request()->routeIs('commercial.catering.*'),
+        ],
+        [
             'label' => 'Badges',
             'icon' => 'badge',
             'route' => 'commercial.badges.index',
@@ -132,6 +138,12 @@
             'label' => 'Sponsoring',
             'icon' => 'badge',
             'routes' => ['commercial.sponsorship.index'],
+        ],
+        [
+            'key' => 'catering',
+            'label' => 'Catering',
+            'icon' => 'layers',
+            'routes' => ['commercial.catering.orders.index'],
         ],
         [
             'key' => 'equipment',

@@ -72,6 +72,18 @@
             'url' => route('exhibitor.quotes.index'),
             'active' => request()->routeIs('exhibitor.quotes.*'),
         ],
+        [
+            'label' => 'Catering — Nouvelle précommande',
+            'icon' => 'catering',
+            'url' => route('exhibitor.catering.create'),
+            'active' => request()->routeIs('exhibitor.catering.create', 'exhibitor.catering.store'),
+        ],
+        [
+            'label' => 'Catering — Mes commandes',
+            'icon' => 'catering',
+            'url' => route('exhibitor.catering.orders.index'),
+            'active' => request()->routeIs('exhibitor.catering.orders.*'),
+        ],
         ...($hasEquipmentHistory ? [[
             'label' => 'Mes demandes',
             'icon' => 'requests',
@@ -193,6 +205,10 @@
             '<path d="M2 3h2l2.5 12h12L22 7H5"/>',
             '<circle cx="9" cy="20" r="1"/>',
             '<circle cx="18" cy="20" r="1"/>',
+        ],
+        'catering' => [
+            '<path d="M7 2v7m4-7v7m-6 0h8v3a4 4 0 0 1-4 4h-1v6"/>',
+            '<path d="M17 2v20m0-20c3 2 4 5 4 9h-4"/>',
         ],
         'requests' => [
             '<rect x="5" y="3" width="14" height="18" rx="2"/>',

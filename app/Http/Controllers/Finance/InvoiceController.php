@@ -32,6 +32,7 @@ class InvoiceController extends Controller
             'order.exhibitor:id,company_name,email,commercial_id,logo',
             'order.items.equipmentRequestItem.equipment:id,image_path',
             'order.items.visibilityOption:id,name,image_path',
+            'order.items.cateringOrderItem.product:id,image_path',
             'order.items.slot.space:id,name',
             'order.payment',
         ]);
@@ -65,7 +66,7 @@ class InvoiceController extends Controller
 
             $invoice->order?->items->each(function ($item): void {
                 $path = $item->source_snapshot['image_path'] ?? $item->equipmentRequestItem?->equipment?->image_path
-                    ?? $item->visibilityOption?->image_path;
+                    ?? $item->visibilityOption?->image_path ?? $item->cateringOrderItem?->product?->image_path;
                 $item->setAttribute('product_image_url', $path && Storage::disk('public')->exists($path)
                     ? Storage::disk('public')->url($path)
                     : null);
@@ -92,7 +93,7 @@ class InvoiceController extends Controller
     {
         Gate::authorize('manage', $invoice);
         $invoice->load([
-            'order.exhibitor.commercial', 'order.items.slot.space', 'order.items.equipmentRequestItem', 'order.items.visibilityOption', 'order.payment.confirmer',
+            'order.exhibitor.commercial', 'order.items.slot.space', 'order.items.equipmentRequestItem', 'order.items.visibilityOption', 'order.items.cateringOrderItem.product', 'order.payment.confirmer',
             'paymentDeclarations.events.actor', 'paymentDeclarations.declarant', 'paymentDeclarations.reviewer',
             'quote', 'issuer:id,name', 'decider:id,name',
             'documents' => fn ($q) => $q->with(['uploader:id,name', 'sender:id,name'])->orderBy('version'),
@@ -109,7 +110,7 @@ class InvoiceController extends Controller
     public function downloadRequestSummary(Request $request, Invoice $invoice)
     {
         Gate::authorize('manage', $invoice);
-        $invoice->load(['order.exhibitor.commercial', 'order.items.slot.space', 'order.items.equipmentRequestItem', 'order.items.visibilityOption']);
+        $invoice->load(['order.exhibitor.commercial', 'order.items.slot.space', 'order.items.equipmentRequestItem', 'order.items.visibilityOption', 'order.items.cateringOrderItem.product']);
 
         return Pdf::loadView('finance.invoices.request-summary-pdf', [
             'invoice' => $invoice,

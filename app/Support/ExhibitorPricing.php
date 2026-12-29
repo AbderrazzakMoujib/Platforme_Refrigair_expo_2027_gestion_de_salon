@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Equipment;
 use App\Models\Exhibitor;
+use App\Models\CateringProduct;
 use App\Models\Slot;
 use App\Models\Space;
 use App\Enums\SlotStatus;
@@ -77,6 +78,37 @@ class ExhibitorPricing
         $amount = $currency === 'MAD' ? $equipment->price : $equipment->price_eur;
 
         return self::requiredResult($amount, $currency);
+    }
+
+    /** Catering prices are independent per currency; this method never converts between grids. */
+    public static function cateringForDisplay(Exhibitor $exhibitor, CateringProduct $product): ?array
+    {
+        if (! filled($exhibitor->country_code) || ! self::isCountryCode($exhibitor->country_code)) {
+            return null;
+        }
+
+        $currency = strtoupper($exhibitor->country_code) === 'MA' ? 'MAD' : 'EUR';
+        $amount = $currency === 'MAD' ? $product->price_mad : $product->price_eur;
+        $basis = $currency === 'MAD' ? $product->price_basis_mad : $product->price_basis_eur;
+        $result = self::displayResult($amount, $currency);
+
+        return $result ? [...$result, 'price_basis' => $basis] : null;
+    }
+
+    /** Required server-side Catering price. Browser-provided amounts are never accepted. */
+    public static function catering(Exhibitor $exhibitor, CateringProduct $product): array
+    {
+        $currency = self::currency($exhibitor);
+        $amount = $currency === 'MAD' ? $product->price_mad : $product->price_eur;
+        $basis = $currency === 'MAD' ? $product->price_basis_mad : $product->price_basis_eur;
+
+        if (! is_numeric($amount) || (float) $amount <= 0) {
+            throw ValidationException::withMessages([
+                'items' => "Le tarif {$currency} de « {$product->name} » n’est pas configuré. La commande ne peut pas être enregistrée.",
+            ]);
+        }
+
+        return [...self::requiredResult($amount, $currency), 'price_basis' => $basis ?: 'reference'];
     }
 
     /** Returns null for display when the selected country's grid has no configured amount. */

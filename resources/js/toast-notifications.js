@@ -49,6 +49,13 @@ function removeToast(entry) {
 function showToast(options = {}) {
     if (!root || !options || typeof options !== 'object') return false;
 
+    if (options.replaceExisting === true) {
+        const scope = typeof options.scope === 'string' ? options.scope : null;
+        [...activeToasts]
+            .filter(entry => scope === null || entry.scope === scope)
+            .forEach(removeToast);
+    }
+
     const type = TOAST_TYPES.has(options.type) ? options.type : 'info';
     const message = typeof options.message === 'string' ? normalized(options.message) : '';
     if (!message) return false;
@@ -105,6 +112,7 @@ function showToast(options = {}) {
         closeButton,
         type,
         message,
+        scope: typeof options.scope === 'string' ? options.scope : null,
         timeout: null,
         remaining: duration,
         startedAt: 0,

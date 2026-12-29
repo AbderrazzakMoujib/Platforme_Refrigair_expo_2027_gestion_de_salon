@@ -46,6 +46,9 @@ use App\Http\Controllers\ExhibitorOrderController;
 use App\Http\Controllers\ExhibitorSponsorshipController;
 use App\Http\Controllers\CommercialSponsorshipController;
 use App\Http\Controllers\Admin\SponsorshipRequestController as AdminSponsorshipRequestController;
+use App\Http\Controllers\Admin\CateringController;
+use App\Http\Controllers\CommercialCateringController;
+use App\Http\Controllers\ExhibitorCateringController;
 
 
 Route::get('/', function () {
@@ -73,6 +76,20 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->midd
 
 Route::middleware(['auth', 'role:admin,responsable_technique'])->get('/admin', AdminDashboardController::class)->name('admin.index');
 Route::middleware(['auth', 'role:admin,responsable_technique'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/catering', [CateringController::class, 'dashboard'])->name('catering.dashboard');
+    Route::get('/catering/precommandes', [CateringController::class, 'orders'])->name('catering.orders.index');
+    Route::get('/catering/precommandes/{cateringOrder}', [CateringController::class, 'show'])->whereNumber('cateringOrder')->name('catering.orders.show');
+    Route::patch('/catering/precommandes/{cateringOrder}/statut', [CateringController::class, 'updateStatus'])->whereNumber('cateringOrder')->name('catering.orders.status');
+    Route::get('/catering/menus', [CateringController::class, 'products'])->name('catering.products.index');
+    Route::get('/catering/menus/create', [CateringController::class, 'createProduct'])->name('catering.products.create');
+    Route::post('/catering/menus', [CateringController::class, 'storeProduct'])->name('catering.products.store');
+    Route::get('/catering/menus/{cateringProduct}/edit', [CateringController::class, 'editProduct'])->whereNumber('cateringProduct')->name('catering.products.edit');
+    Route::put('/catering/menus/{cateringProduct}', [CateringController::class, 'updateProduct'])->whereNumber('cateringProduct')->name('catering.products.update');
+    Route::patch('/catering/menus/{cateringProduct}/toggle', [CateringController::class, 'toggleProduct'])->whereNumber('cateringProduct')->name('catering.products.toggle');
+    Route::get('/catering/export-excel', [CateringController::class, 'export'])->name('catering.export');
+    Route::get('/catering/parametres', [CateringController::class, 'settings'])->name('catering.settings.index');
+    Route::put('/catering/parametres', [CateringController::class, 'updateSettings'])->name('catering.settings.update');
+
     Route::get('/demandes-sponsoring', [AdminSponsorshipRequestController::class, 'index'])->name('sponsorship.index');
     Route::get('/demandes-sponsoring/{sponsorshipRequest}', [AdminSponsorshipRequestController::class, 'show'])->whereNumber('sponsorshipRequest')->name('sponsorship.show');
     Route::get('/finance-comptes', [FinanceManagerController::class, 'index'])->name('finance.index');
@@ -381,6 +398,9 @@ Route::get('/admin/badges/verify/{token}', [BadgeController::class, 'verify'])
 
 
 Route::middleware(['auth', 'role:commercial'])->group(function (): void {
+    Route::get('/commercial/catering/precommandes', [CommercialCateringController::class, 'index'])->name('commercial.catering.orders.index');
+    Route::get('/commercial/catering/precommandes/{cateringOrder}', [CommercialCateringController::class, 'show'])->whereNumber('cateringOrder')->name('commercial.catering.orders.show');
+    Route::get('/commercial/catering/export-excel', [CommercialCateringController::class, 'export'])->name('commercial.catering.export');
     Route::get('/commercial/suivi-financier', [\App\Http\Controllers\CommercialFinanceController::class, 'index'])->name('commercial.finance.index');
     Route::get('/commercial/suivi-financier/{order}', [\App\Http\Controllers\CommercialFinanceController::class, 'show'])->whereNumber('order')->name('commercial.finance.show');
     Route::get('/commercial/demandes-sponsoring', [CommercialSponsorshipController::class, 'index'])->name('commercial.sponsorship.index');
@@ -658,6 +678,10 @@ Route::middleware(['auth', 'role:responsable_technique'])
     });
 
 Route::middleware(['auth', 'role:exposant'])->group(function (): void {
+    Route::get('/exposant/catering', [ExhibitorCateringController::class, 'create'])->name('exhibitor.catering.create');
+    Route::post('/exposant/catering', [ExhibitorCateringController::class, 'store'])->middleware('throttle:10,1')->name('exhibitor.catering.store');
+    Route::get('/exposant/catering/commandes', [ExhibitorCateringController::class, 'index'])->name('exhibitor.catering.orders.index');
+    Route::get('/exposant/catering/commandes/{cateringOrder}', [ExhibitorCateringController::class, 'show'])->whereNumber('cateringOrder')->name('exhibitor.catering.orders.show');
     Route::get('/exposant/sponsoring', [ExhibitorSponsorshipController::class, 'index'])->name('exhibitor.sponsorship.index');
     Route::post('/exposant/sponsoring', [ExhibitorSponsorshipController::class, 'store'])->middleware('throttle:10,1')->name('exhibitor.sponsorship.store');
     Route::get('/exposant/sponsoring/{sponsorshipRequest}', [ExhibitorSponsorshipController::class, 'show'])->whereNumber('sponsorshipRequest')->name('exhibitor.sponsorship.show');

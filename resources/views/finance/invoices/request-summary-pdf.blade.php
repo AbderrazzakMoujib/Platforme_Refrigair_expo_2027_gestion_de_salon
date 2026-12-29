@@ -74,6 +74,7 @@
                 <td><strong>{{ $item->description }}</strong>
                     @if ($item->slot)<br><span class="muted">{{ $item->slot->space?->name }} · {{ $item->slot->code }} · {{ $item->slot->date?->format('d/m/Y') }} · {{ substr($item->slot->start_time, 0, 5) }}–{{ substr($item->slot->end_time, 0, 5) }}</span>
                     @elseif ($item->equipmentRequestItem)<br><span class="muted">Demande d’équipement #{{ $snapshot['equipment_request_id'] ?? $item->equipmentRequestItem->equipment_request_id }}</span>
+                    @elseif ($item->cateringOrderItem)<br><span class="muted">Commande Catering {{ $snapshot['catering_order_reference'] ?? '' }}</span>@if (! empty($snapshot['options']))<br><span class="muted">@foreach ($snapshot['options'] as $choice => $value){{ str($choice)->replace('_', ' ')->ucfirst() }} : {{ $value }}@if (! $loop->last) · @endif @endforeach</span>@endif
                     @elseif ($item->visibilityOption)<br><span class="muted">Option de visibilité · tarif HT de référence</span>@endif
                 </td>
                 <td class="right">{{ $item->quantity }}</td>

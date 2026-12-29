@@ -131,6 +131,16 @@
             ],
         ],
         [
+            'title' => 'Catering',
+            'items' => [
+                ['label' => 'Tableau de bord Catering', 'icon' => 'overview', 'route' => 'admin.catering.dashboard', 'active' => request()->routeIs('admin.catering.dashboard')],
+                ['label' => 'Précommandes', 'icon' => 'inbox', 'route' => 'admin.catering.orders.index', 'active' => request()->routeIs('admin.catering.orders.*')],
+                ['label' => 'Menus & Formules', 'icon' => 'layers', 'route' => 'admin.catering.products.index', 'active' => request()->routeIs('admin.catering.products.*')],
+                ['label' => 'Export Excel', 'icon' => 'download', 'route' => 'admin.catering.export', 'active' => request()->routeIs('admin.catering.export')],
+                ['label' => 'Paramètres', 'icon' => 'settings', 'route' => 'admin.catering.settings.index', 'active' => request()->routeIs('admin.catering.settings.*')],
+            ],
+        ],
+        [
             'title' => 'Suivi & Administration',
             'items' => [
                 [

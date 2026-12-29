@@ -7,11 +7,13 @@ use App\Enums\QuoteStatus;
 use App\Enums\InvoiceStatus;
 use App\Enums\SlotStatus;
 use App\Models\EquipmentRequest;
+use App\Models\CateringOrder;
 use App\Models\Exhibitor;
 use App\Models\FinanceMailOutbox;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\CateringOrderItem;
 use App\Models\Quote;
 use App\Models\QuoteDocument;
 use App\Models\QuoteMessage;
@@ -214,6 +216,74 @@ class OrderService
         });
     }
 
+    /** Create the normal Finance invoice-request workflow for one immutable Catering preorder. */
+    public function requestForCatering(User $user, CateringOrder $cateringOrder, string $rcNumber, string $idempotencyKey): Order
+    {
+        return DB::transaction(function () use ($user, $cateringOrder, $rcNumber, $idempotencyKey): Order {
+            $locked = CateringOrder::query()->with('items.product')->lockForUpdate()->findOrFail($cateringOrder->id);
+            $exhibitor = $this->ownedExhibitor($user, (int) $locked->exhibitor_id, true);
+
+            $existing = Order::query()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing) {
+                abort_unless((int) $existing->exhibitor_id === (int) $exhibitor->id, 409);
+                return $existing->load(['items', 'invoice', 'payment']);
+            }
+
+            if ($locked->items->isEmpty()) {
+                throw ValidationException::withMessages(['items' => 'Cette précommande ne contient aucun article.']);
+            }
+
+            $alreadyLinked = OrderItem::query()
+                ->whereIn('catering_order_item_id', $locked->items->modelKeys())
+                ->with('order')
+                ->first();
+            if ($alreadyLinked) {
+                abort_unless((int) $alreadyLinked->order?->exhibitor_id === (int) $exhibitor->id, 409);
+                return $alreadyLinked->order->load(['items', 'invoice', 'payment']);
+            }
+
+            $currency = $locked->currency;
+            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
+            $lines = $locked->items->map(function (CateringOrderItem $item) use ($locked, $currency): array {
+                if ($item->currency !== $currency || ! is_numeric($item->unit_price) || (float) $item->unit_price <= 0) {
+                    throw ValidationException::withMessages(['items' => 'Le snapshot de tarif Catering est incomplet ou incohérent. Contactez le Département Finance.']);
+                }
+
+                return [
+                    'source' => ['catering_order_item_id' => $item->id],
+                    'description' => $item->product_name_snapshot,
+                    'quantity' => (int) $item->quantity,
+                    'snapshot' => [
+                        'kind' => 'catering',
+                        'catering_order_id' => $locked->id,
+                        'catering_order_reference' => $locked->reference,
+                        'catering_order_item_id' => $item->id,
+                        'name' => $item->product_name_snapshot,
+                        'composition' => $item->composition_snapshot,
+                        'options' => $item->options_snapshot,
+                        'quantity' => (int) $item->quantity,
+                        'source_unit_amount' => $item->unit_price,
+                        'source_line_amount' => $item->line_total,
+                        'source_price_basis' => $item->price_basis,
+                        'currency' => $currency,
+                        'image_path' => $item->product?->image_path,
+                    ],
+                ];
+            })->all();
+
+            return $this->createRequest(
+                $user,
+                $exhibitor,
+                $rcNumber,
+                $currency,
+                $lines,
+                $exhibitor->country_code,
+                'invoice',
+                $idempotencyKey,
+            );
+        });
+    }
+
     public function requestInvoiceFromAcceptedQuote(Quote $quote, User $user): Invoice
     {
         return DB::transaction(function () use ($quote, $user): Invoice {
@@ -412,11 +482,11 @@ class OrderService
         });
     }
 
-    private function createRequest(User $user, Exhibitor $exhibitor, string $rcNumber, string $currency, array $lines, ?string $countryCode = null, string $requestType = 'quote'): Order
+    private function createRequest(User $user, Exhibitor $exhibitor, string $rcNumber, string $currency, array $lines, ?string $countryCode = null, string $requestType = 'quote', ?string $idempotencyKey = null): Order
     {
         $order = Order::query()->create([
             'order_number' => 'RE-'.Str::upper(Str::random(12)),
-            'idempotency_key' => (string) Str::uuid(),
+            'idempotency_key' => $idempotencyKey ?: (string) Str::uuid(),
             'exhibitor_id' => $exhibitor->id,
             'exhibitor_rc_snapshot' => $rcNumber,
             'request_type' => $requestType,
