@@ -243,7 +243,11 @@ class OrderService
             }
 
             $currency = $locked->currency;
-            $rcNumber = $this->saveRcNumber($exhibitor, $rcNumber);
+            // Catering displays an existing company RC as read-only; only save a
+            // submitted value if the profile does not already have one.
+            $rcNumber = filled($exhibitor->rc_number)
+                ? trim((string) $exhibitor->rc_number)
+                : $this->saveRcNumber($exhibitor, $rcNumber);
             $lines = $locked->items->map(function (CateringOrderItem $item) use ($locked, $currency): array {
                 if ($item->currency !== $currency || ! is_numeric($item->unit_price) || (float) $item->unit_price <= 0) {
                     throw ValidationException::withMessages(['items' => 'Le snapshot de tarif Catering est incomplet ou incohérent. Contactez le Département Finance.']);

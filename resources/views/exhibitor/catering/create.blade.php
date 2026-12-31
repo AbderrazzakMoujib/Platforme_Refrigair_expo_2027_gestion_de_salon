@@ -1,10 +1,18 @@
-<x-exhibitor.layout :user="$user" :exhibitor="$exhibitor" title="Catering — Précommande de repas">
+<x-exhibitor.layout :user="$user" :exhibitor="$exhibitor" :show-sponsorship-banner="false" title="Catering — Précommande de repas">
     <div class="mx-auto max-w-7xl space-y-6">
-        <header class="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2347] via-[#173c73] to-[#2563EB] p-6 text-white shadow-sm sm:p-8">
-            <p class="text-xs font-black uppercase tracking-[.18em] text-blue-200">Espace Exposant · Catering</p>
-            <h1 class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Catering — Précommande de repas</h1>
-            <p class="mt-2 max-w-2xl text-sm leading-6 text-blue-100">Commandez vos repas à l'avance pour votre équipe et votre stand.</p>
-            <div class="mt-5 flex flex-wrap gap-3 text-sm"><span class="rounded-xl border border-white/20 bg-white/10 px-3 py-2">Société : <strong>{{ $exhibitor->company_name }}</strong></span><span class="rounded-xl border border-white/20 bg-white/10 px-3 py-2">Stand : <strong>{{ $exhibitor->stand_number ?: 'Non attribué' }}</strong></span></div>
+        <header class="overflow-hidden rounded-2xl">
+            <h1 class="sr-only">Catering — Précommande de repas</h1>
+            <img
+                src="{{ asset('assets/catering/images/catering_banner_sans_espaces.webp') }}"
+                alt="Catering — Précommande de repas"
+                width="1161"
+                height="130"
+                class="catering-page-banner block h-auto w-full"
+            >
+            <div class="border border-t-0 border-blue-100 bg-white px-4 py-3 sm:hidden">
+                <h2 class="text-base font-black tracking-tight text-[#0F2347]">Catering — Précommande de repas</h2>
+                <p class="mt-1 text-sm leading-5 text-slate-600">Organisez les repas de votre &eacute;quipe pour Refrigair Expo 2027.</p>
+            </div>
         </header>
 
         @if (session('status'))<div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{{ session('status') }}</div>@endif
@@ -12,45 +20,103 @@
 
         <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <main class="min-w-0 space-y-5">
-                <section class="flex gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-[#0F2347] sm:p-5"><x-admin.icon name="calendar" class="mt-0.5 size-5 shrink-0 text-[#2563EB]"/><div><p class="font-extrabold">Précommande obligatoire au moins {{ $settings->minimum_lead_days }} jour(s) avant la date de consommation.</p><p class="mt-1 text-slate-600">Dates du salon configurées : {{ $settings->salon_starts_on->format('d/m/Y') }} – {{ $settings->salon_ends_on->format('d/m/Y') }}. Fuseau horaire : Africa/Casablanca.</p></div></section>
+                <section role="note" aria-labelledby="catering-deadline-title" class="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-950 shadow-sm sm:p-5">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-red-100 text-red-700"><x-admin.icon name="alert-triangle" class="size-5" /></span>
+                    <div class="min-w-0"><h2 id="catering-deadline-title" class="font-black tracking-wide text-red-900">ATTENTION — DATE LIMITE DE PRÉCOMMANDE</h2><p class="mt-1 leading-5 text-red-900">Effectuez vos précommandes de repas au plus tard le 1er janvier 2027, pour les journées des 2, 3 et 4 février 2027.</p></div>
+                </section>
 
-                @php($defaultDate = $dates->firstWhere('available', true)['value'] ?? '')
                 <form id="catering-order-form" method="POST" action="{{ route('exhibitor.catering.store') }}" class="space-y-6">
                     @csrf
                     <input type="hidden" name="idempotency_key" value="{{ $idempotencyKey }}">
                     <div id="catering-hidden-items"></div>
 
-                    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                        <p class="text-xs font-black uppercase tracking-widest text-blue-700">Journ&eacute;es du salon</p>
-                        <h2 class="mt-1 text-xl font-extrabold text-[#0F2347]">Pour quelles journ&eacute;es souhaitez-vous commander ?</h2>
-                        <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3"><input type="radio" name="day_mode" value="single" checked data-day-mode class="mt-1 text-[#2563EB]"><span><strong class="block text-sm text-[#0F2347]">Une seule journ&eacute;e</strong><span class="text-xs text-slate-500">Choisissez une date de consommation.</span></span></label>
-                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3"><input type="radio" name="day_mode" value="multiple" data-day-mode class="mt-1 text-[#2563EB]"><span><strong class="block text-sm text-[#0F2347]">Plusieurs journ&eacute;es du salon</strong><span class="text-xs text-slate-500">S&eacute;lectionnez uniquement les journ&eacute;es souhait&eacute;es.</span></span></label>
+                    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[0.45fr_0.55fr]">
+                    <section aria-labelledby="salon-days-title" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#2563EB]"><x-admin.icon name="calendar-days" class="size-5" /></span>
+                            <div><h2 id="salon-days-title" class="text-lg font-extrabold text-[#0F2347]">Journ&eacute;es du salon</h2><p class="mt-1 text-sm text-slate-600">Pour quelles journ&eacute;es souhaitez-vous commander ?</p></div>
                         </div>
-                        <label data-single-date-wrap class="mt-4 block text-sm font-semibold text-slate-700">Date du repas<select data-single-date class="mt-1 min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB]"><option value="">S&eacute;lectionner une journ&eacute;e</option>@foreach ($dates as $date)<option value="{{ $date['value'] }}" @selected($date['value'] === $defaultDate) @disabled(! $date['available'])>{{ $date['label'] }}{{ $date['available'] ? '' : ' - '.$date['reason'] }}</option>@endforeach</select></label>
-                        <fieldset data-multiple-dates-wrap hidden class="mt-4"><legend class="text-sm font-semibold text-slate-700">Journ&eacute;es &agrave; inclure</legend><div class="mt-2 grid gap-2 sm:grid-cols-3">@foreach ($dates as $date)<label class="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm {{ $date['available'] ? 'cursor-pointer' : 'cursor-not-allowed opacity-60' }}"><input type="checkbox" data-multi-date value="{{ $date['value'] }}" @disabled(! $date['available']) class="mt-1 rounded border-slate-300 text-[#2563EB]"><span><strong class="block text-[#0F2347]">{{ $date['label'] }}</strong>@unless ($date['available'])<small class="text-amber-700">{{ $date['reason'] }}</small>@endunless</span></label>@endforeach</div></fieldset>
+                        <div class="mt-4 space-y-2">
+                            @foreach ($dates as $date)
+                                <label data-date-card data-available="{{ $date['available'] ? '1' : '0' }}" class="group flex min-h-16 items-center gap-3 rounded-xl border p-3 transition-colors duration-150 {{ ! $date['available'] ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-70' : ($initialDays->has($date['value']) ? 'cursor-pointer border-blue-500 bg-blue-50 focus-within:ring-2 focus-within:ring-blue-200' : 'cursor-pointer border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-200') }}">
+                                    <span data-day-icon class="grid size-8 shrink-0 place-items-center rounded-lg {{ ! $date['available'] ? 'bg-slate-200 text-slate-500' : ($initialDays->has($date['value']) ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600') }}"><x-admin.icon :name="$date['available'] ? 'calendar-check' : 'lock-keyhole'" class="size-4" /></span>
+                                    <span class="min-w-0 flex-1"><strong class="block text-xs font-bold uppercase tracking-wide text-slate-500">{{ $date['weekday'] }}</strong><span class="mt-0.5 block text-sm font-extrabold text-[#0F2347]">{{ $date['full_date'] }}</span>@unless ($date['available'])<span class="mt-1 block text-xs font-semibold leading-4 text-slate-500">Commandes clôturées</span>@endunless</span>
+                                    <input type="checkbox" data-day-date value="{{ $date['value'] }}" @checked($initialDays->has($date['value'])) @disabled(! $date['available']) aria-label="{{ $date['label'] }}" class="ml-auto size-5 shrink-0 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-600"><x-admin.icon name="calendar-days" class="size-4 shrink-0 text-blue-700" /><span data-selected-days-count data-total-days="{{ $dates->count() }}" aria-live="polite">{{ $initialDays->count() }} {{ $initialDays->count() > 1 ? 'journées sélectionnées' : 'journée sélectionnée' }} sur {{ $dates->count() }}</span></div>
+                        @error('days')<p role="alert" class="mt-2 text-sm font-semibold text-rose-700">{{ $message }}</p>@enderror
                     </section>
 
-                    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-                        <h2 class="text-lg font-extrabold text-[#0F2347]">Informations de retrait</h2>
-                        <p class="mt-1 text-sm text-slate-500">Le num&eacute;ro de stand de votre entreprise est repris automatiquement.</p>
-                        <label class="mt-4 block text-sm font-semibold text-slate-700">Num&eacute;ro RC<input name="rc_number" value="{{ old('rc_number', $exhibitor->rc_number) }}" maxlength="100" required class="mt-1 min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB]"></label>
-                        <fieldset class="mt-4"><legend class="text-sm font-bold text-[#0F2347]">Contact de retrait</legend><div class="mt-2 grid gap-2 sm:grid-cols-2"><label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input type="radio" name="pickup_mode" value="shared" checked data-pickup-mode class="text-[#2563EB]">M&ecirc;me contact pour toutes les journ&eacute;es</label><label class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm"><input type="radio" name="pickup_mode" value="per_day" data-pickup-mode class="text-[#2563EB]">Contact diff&eacute;rent par journ&eacute;e</label></div></fieldset>
-                        <div data-shared-contact class="mt-3 grid gap-3 sm:grid-cols-2"><label class="text-sm font-semibold text-slate-700">Nom du responsable de retrait<input name="shared_pickup_name" value="{{ old('shared_pickup_name', $exhibitor->contact_name) }}" maxlength="191" required class="mt-1 min-h-11 w-full rounded-xl border-slate-300"></label><label class="text-sm font-semibold text-slate-700">T&eacute;l&eacute;phone<input name="shared_pickup_phone" value="{{ old('shared_pickup_phone', $exhibitor->phone) }}" maxlength="50" required class="mt-1 min-h-11 w-full rounded-xl border-slate-300"></label></div>
-                        <p class="mt-3 rounded-xl bg-slate-50 p-3 text-sm"><span class="text-slate-500">Stand</span><strong class="ml-2 text-[#0F2347]">{{ $exhibitor->stand_number ?: 'Non attribu&eacute;' }}</strong><span class="ml-2 text-xs text-slate-500">(lecture seule)</span></p>
+                    <section aria-labelledby="pickup-info-title" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#2563EB]"><x-admin.icon name="package-check" class="size-5" /></span>
+                            <div><h2 id="pickup-info-title" class="text-lg font-extrabold text-[#0F2347]">Informations de retrait</h2><p class="mt-1 text-sm text-slate-500">Les repas seront remis au stand de votre entreprise.</p></div>
+                        </div>
+
+                        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                            @if (filled($exhibitor->rc_number))
+                                <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 sm:col-span-2">
+                                    <p class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-emerald-800"><x-admin.icon name="file-check" class="size-4" />Num&eacute;ro RC</p>
+                                    <p class="mt-1 break-all text-sm font-extrabold text-[#0F2347]">{{ $exhibitor->rc_number }}</p>
+                                    <p class="mt-1 text-xs text-slate-600">Num&eacute;ro enregistr&eacute; sur votre fiche entreprise, repris sans modification.</p>
+                                </div>
+                            @else
+                                <label class="block text-sm font-semibold text-slate-700 sm:col-span-2">
+                                    <span class="mb-1.5 flex items-center gap-2"><x-admin.icon name="file-text" class="size-4 text-blue-700" />Num&eacute;ro RC</span>
+                                    <input name="rc_number" value="{{ old('rc_number') }}" maxlength="100" required aria-invalid="{{ $errors->has('rc_number') ? 'true' : 'false' }}" aria-describedby="rc-number-help rc-number-error" placeholder="Saisissez votre num&eacute;ro RC" class="min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB] {{ $errors->has('rc_number') ? 'border-rose-500' : '' }}">
+                                    <span id="rc-number-help" class="mt-1 block text-xs font-normal text-slate-500">Ce num&eacute;ro sera transmis au D&eacute;partement Finance avec la demande.</span>
+                                    <span id="rc-number-error" class="mt-1 block text-xs font-semibold text-rose-700">{{ $errors->first('rc_number') }}</span>
+                                </label>
+                            @endif
+                        </div>
+
+                        <input type="hidden" name="pickup_mode" data-pickup-mode-value value="{{ old('pickup_mode', 'shared') }}">
+                        <div data-same-contact-control class="mt-4" @if ($initialDays->count() < 2) hidden @endif>
+                            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-sm font-semibold text-[#0F2347] focus-within:ring-2 focus-within:ring-blue-200">
+                                <input type="checkbox" data-same-contact @checked(old('pickup_mode', 'shared') === 'shared') class="size-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                                <x-admin.icon name="users-round" class="size-4 shrink-0 text-blue-700" />
+                                <span>Utiliser le m&ecirc;me contact pour toutes les journ&eacute;es s&eacute;lectionn&eacute;es</span>
+                            </label>
+                        </div>
+
+                        <div data-shared-contact class="mt-3 grid gap-3 sm:grid-cols-2">
+                            <label class="block text-sm font-semibold text-slate-700">
+                                <span class="mb-1.5 flex items-center gap-2"><x-admin.icon name="user-round" class="size-4 text-blue-700" />Nom complet</span>
+                                <input name="shared_pickup_name" value="{{ old('shared_pickup_name', $exhibitor->contact_name) }}" maxlength="191" required aria-invalid="{{ $errors->has('shared_pickup_name') ? 'true' : 'false' }}" placeholder="Nom et pr&eacute;nom" class="min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB] {{ $errors->has('shared_pickup_name') ? 'border-rose-500' : '' }}">
+                                <span class="mt-1 block text-xs font-semibold text-rose-700">{{ $errors->first('shared_pickup_name') }}</span>
+                            </label>
+                            <label class="block text-sm font-semibold text-slate-700">
+                                <span class="mb-1.5 flex items-center gap-2"><x-admin.icon name="phone" class="size-4 text-blue-700" />T&eacute;l&eacute;phone</span>
+                                <input name="shared_pickup_phone" value="{{ old('shared_pickup_phone', $exhibitor->phone) }}" maxlength="50" required aria-invalid="{{ $errors->has('shared_pickup_phone') ? 'true' : 'false' }}" placeholder="Num&eacute;ro de t&eacute;l&eacute;phone" class="min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB] {{ $errors->has('shared_pickup_phone') ? 'border-rose-500' : '' }}">
+                                <span class="mt-1 block text-xs font-semibold text-rose-700">{{ $errors->first('shared_pickup_phone') }}</span>
+                            </label>
+                        </div>
+
+                        <div data-day-contacts class="mt-3 space-y-3" hidden>
+                            @foreach ($dates as $date)
+                                @php($initialDay = $initialDays->get($date['value'], []))
+                                @php($contactIndex = $initialDays->keys()->search($date['value']))
+                                <fieldset data-day-contact data-contact-date="{{ $date['value'] }}" class="rounded-xl border border-slate-200 bg-slate-50/70 p-3" hidden>
+                                    <legend class="flex items-center gap-2 px-1 text-sm font-extrabold text-[#0F2347]"><x-admin.icon name="calendar" class="size-4 text-blue-700" />{{ $date['label'] }}</legend>
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <label class="block text-sm font-semibold text-slate-700"><span class="mb-1.5 flex items-center gap-2"><x-admin.icon name="user-round" class="size-4 text-blue-700" />Nom complet</span><input data-day-pickup-name value="{{ $initialDay['pickup_name'] ?? $exhibitor->contact_name }}" maxlength="191" placeholder="Nom et pr&eacute;nom" class="min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB]"><span class="mt-1 block text-xs font-semibold text-rose-700">{{ $contactIndex !== false ? $errors->first("days.{$contactIndex}.pickup_name") : '' }}</span></label>
+                                        <label class="block text-sm font-semibold text-slate-700"><span class="mb-1.5 flex items-center gap-2"><x-admin.icon name="phone" class="size-4 text-blue-700" />T&eacute;l&eacute;phone</span><input data-day-pickup-phone value="{{ $initialDay['pickup_phone'] ?? $exhibitor->phone }}" maxlength="50" placeholder="Num&eacute;ro de t&eacute;l&eacute;phone" class="min-h-11 w-full rounded-xl border-slate-300 focus:border-[#2563EB] focus:ring-[#2563EB]"><span class="mt-1 block text-xs font-semibold text-rose-700">{{ $contactIndex !== false ? $errors->first("days.{$contactIndex}.pickup_phone") : '' }}</span></label>
+                                    </div>
+                                </fieldset>
+                            @endforeach
+                        </div>
+
+                        <p class="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm"><x-admin.icon name="storefront" class="size-4 shrink-0 text-slate-500" /><span class="text-slate-500">Stand</span><strong class="ml-auto text-[#0F2347]">{{ $exhibitor->stand_number ?: 'Non attribu&eacute;' }}</strong><span class="text-xs text-slate-500">(lecture seule)</span></p>
                     </section>
+                    </div>
 
                     <div id="catering-day-panels" class="space-y-5">
                         @foreach ($dates as $date)
                             <section data-day-panel data-date="{{ $date['value'] }}" data-date-label="{{ $date['label'] }}" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" hidden>
-                                <header class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-black uppercase tracking-widest text-blue-700">Commande de la journ&eacute;e</p><h2 class="mt-1 text-xl font-extrabold text-[#0F2347]">{{ $date['label'] }}</h2></div><button type="button" data-copy-day class="inline-flex min-h-9 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-[#1d4e89] hover:bg-blue-100" hidden>Copier la s&eacute;lection vers les autres journ&eacute;es</button></header>
+                                <header class="flex flex-wrap items-center justify-between gap-3"><div><p class="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-blue-700"><x-admin.icon name="calendar" class="size-4" />Commande de la journ&eacute;e</p><h2 class="mt-1 text-xl font-extrabold text-[#0F2347]">{{ $date['label'] }}</h2></div><button type="button" data-copy-day class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-[#1d4e89] hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" hidden><x-admin.icon name="copy" class="size-4" />Copier la s&eacute;lection vers les autres journ&eacute;es</button></header>
                                 @unless ($date['available'])<p class="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">{{ $date['reason'] }}</p>@endunless
-                                <div data-day-contact class="grid gap-3 sm:grid-cols-2" hidden>
-                                    <label class="text-sm font-semibold text-slate-700">Nom du responsable de retrait<input data-day-pickup-name value="{{ $exhibitor->contact_name }}" maxlength="191" class="mt-1 min-h-11 w-full rounded-xl border-slate-300">
-                                    </label>
-                                    <label class="text-sm font-semibold text-slate-700">T&eacute;l&eacute;phone<input data-day-pickup-phone value="{{ $exhibitor->phone }}" maxlength="50" class="mt-1 min-h-11 w-full rounded-xl border-slate-300">
-                                    </label>
-                                </div>
                                 <div class="grid gap-4 md:grid-cols-2">
                                     @foreach ($productsByCategory as $category => $products)
                                         @foreach ($products as $product)
@@ -91,21 +157,23 @@
             const form = document.getElementById('catering-order-form');
             const hidden = document.getElementById('catering-hidden-items');
             const panels = [...document.querySelectorAll('[data-day-panel]')];
-            const singleDate = document.querySelector('[data-single-date]');
-            const singleWrap = document.querySelector('[data-single-date-wrap]');
-            const multipleWrap = document.querySelector('[data-multiple-dates-wrap]');
+            const dateInputs = [...document.querySelectorAll('[data-day-date]')];
+            const dateCards = [...document.querySelectorAll('[data-date-card]')];
+            const dayContacts = [...document.querySelectorAll('[data-contact-date]')];
             const sharedContact = document.querySelector('[data-shared-contact]');
+            const sameContactControl = document.querySelector('[data-same-contact-control]');
+            const sameContact = document.querySelector('[data-same-contact]');
+            const pickupModeInput = document.querySelector('[data-pickup-mode-value]');
+            const selectedDaysCount = document.querySelector('[data-selected-days-count]');
+            const initialDays = @json($initialDays->values());
             const count = document.getElementById('cart-count');
             const total = document.getElementById('cart-total');
             const lines = document.getElementById('cart-lines');
             const empty = document.getElementById('cart-empty');
             const money = value => new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
             const toast = (type, title, message) => window.showToast?.({ type, title, message, duration: 4000, replaceExisting: true, scope: 'catering-cart' });
-            const isMultipleMode = () => document.querySelector('[data-day-mode]:checked')?.value === 'multiple';
-            const pickupMode = () => document.querySelector('[data-pickup-mode]:checked')?.value || 'shared';
-            const selectedDates = () => isMultipleMode()
-                ? [...document.querySelectorAll('[data-multi-date]:checked')].map(input => input.value)
-                : (singleDate.value ? [singleDate.value] : []);
+            const pickupMode = () => selectedDates().length > 1 && !sameContact.checked ? 'per_day' : 'shared';
+            const selectedDates = () => dateInputs.filter(input => input.checked).map(input => input.value);
             const dateLabel = date => panels.find(panel => panel.dataset.date === date)?.dataset.dateLabel || date;
 
             function setInvalid(input, invalid) {
@@ -175,21 +243,67 @@
                 total.textContent = money(overall);
             }
             function syncDays() {
-                const multi = isMultipleMode();
-                singleWrap.hidden = multi;
-                multipleWrap.hidden = !multi;
                 const active = new Set(selectedDates());
+                const activeCount = active.size;
+                const mode = pickupMode();
+                pickupModeInput.value = mode;
+                selectedDaysCount.textContent = `${activeCount} ${activeCount > 1 ? 'journées sélectionnées' : 'journée sélectionnée'} sur ${selectedDaysCount.dataset.totalDays}`;
+                dateCards.forEach(card => {
+                    const input = card.querySelector('[data-day-date]');
+                    const selected = Boolean(input?.checked);
+                    const available = card.dataset.available === '1';
+                    card.classList.toggle('border-blue-500', selected);
+                    card.classList.toggle('bg-blue-50', selected);
+                    card.classList.toggle('border-slate-200', !selected);
+                    card.classList.toggle('bg-white', !selected && available);
+                    card.classList.toggle('bg-slate-50', !selected && !available);
+                    const icon = card.querySelector('[data-day-icon]');
+                    if (available) {
+                        icon.classList.toggle('bg-blue-100', selected);
+                        icon.classList.toggle('text-blue-700', selected);
+                        icon.classList.toggle('bg-slate-100', !selected);
+                        icon.classList.toggle('text-slate-600', !selected);
+                    }
+                });
                 panels.forEach(panel => {
                     const selected = active.has(panel.dataset.date);
                     panel.hidden = !selected;
-                    panel.querySelectorAll('[data-copy-day]').forEach(button => { button.hidden = !multi || active.size < 2; });
-                    panel.querySelectorAll('[data-day-contact]').forEach(fields => { fields.hidden = pickupMode() !== 'per_day'; });
+                    panel.querySelectorAll('[data-copy-day]').forEach(button => { button.hidden = active.size < 2; });
                 });
-                sharedContact.hidden = pickupMode() !== 'shared';
+                sameContactControl.hidden = activeCount < 2;
+                sharedContact.hidden = mode !== 'shared';
+                dayContacts.forEach(contact => {
+                    contact.hidden = mode !== 'per_day' || !active.has(contact.dataset.contactDate);
+                });
                 renderCart();
             }
-            document.querySelectorAll('[data-day-mode], [data-multi-date], [data-pickup-mode]').forEach(input => input.addEventListener('change', syncDays));
-            singleDate.addEventListener('change', syncDays);
+            dateInputs.forEach(input => input.addEventListener('change', syncDays));
+            sameContact.addEventListener('change', () => {
+                const dates = selectedDates();
+                if (sameContact.checked) {
+                    const firstContact = dayContacts.find(contact => contact.dataset.contactDate === dates[0]);
+                    const name = firstContact?.querySelector('[data-day-pickup-name]')?.value.trim();
+                    const phone = firstContact?.querySelector('[data-day-pickup-phone]')?.value.trim();
+                    const sharedName = form.querySelector('[name="shared_pickup_name"]');
+                    const sharedPhone = form.querySelector('[name="shared_pickup_phone"]');
+                    if (name && !sharedName.dataset.userEdited) sharedName.value = name;
+                    if (phone && !sharedPhone.dataset.userEdited) sharedPhone.value = phone;
+                } else {
+                    const sharedName = form.querySelector('[name="shared_pickup_name"]').value.trim();
+                    const sharedPhone = form.querySelector('[name="shared_pickup_phone"]').value.trim();
+                    dates.forEach(date => {
+                        const contact = dayContacts.find(item => item.dataset.contactDate === date);
+                        const name = contact?.querySelector('[data-day-pickup-name]');
+                        const phone = contact?.querySelector('[data-day-pickup-phone]');
+                        if (name && !name.dataset.userEdited && sharedName) name.value = sharedName;
+                        if (phone && !phone.dataset.userEdited && sharedPhone) phone.value = sharedPhone;
+                    });
+                }
+                syncDays();
+            });
+            form.querySelectorAll('[name="shared_pickup_name"], [name="shared_pickup_phone"], [data-day-pickup-name], [data-day-pickup-phone]').forEach(input => {
+                input.addEventListener('input', () => { input.dataset.userEdited = '1'; });
+            });
 
             panels.forEach(panel => {
                 const date = panel.dataset.date;
@@ -257,6 +371,41 @@
                 });
             });
 
+            initialDays.forEach(day => {
+                const panel = panels.find(item => item.dataset.date === day.consumption_date);
+                if (!panel) return;
+                const restored = [];
+                (day.items || []).forEach(item => {
+                    const card = panel.querySelector(`[data-product-card][data-product-id="${Number(item.product_id)}"]`);
+                    if (!card) return;
+                    const multiple = card.dataset.multipleCompositions === '1';
+                    let group = card;
+                    if (multiple) {
+                        const list = card.querySelector('[data-composition-list]');
+                        if (list.children.length) addComposition(card);
+                        else if (!list.children.length) addComposition(card);
+                        group = [...list.querySelectorAll('[data-composition]')].at(-1);
+                        group.querySelector('[data-composition-quantity]').value = item.quantity;
+                        Object.entries(item.options || {}).forEach(([key, value]) => {
+                            const choice = group.querySelector(`[data-choice="${key}"]`);
+                            if (choice) choice.value = value;
+                        });
+                    } else {
+                        const quantity = card.querySelector('[data-quantity]');
+                        if (quantity) quantity.value = item.quantity;
+                    }
+                    restored.push({
+                        product_id: Number(card.dataset.productId),
+                        name: card.dataset.productName,
+                        price: Number(card.dataset.price),
+                        currency: card.dataset.currency,
+                        quantity: Number(item.quantity),
+                        options: item.options || {},
+                    });
+                });
+                cartByDay.set(day.consumption_date, restored);
+            });
+
             form.addEventListener('submit', event => {
                 const days = selectedDates();
                 if (!days.length) { event.preventDefault(); toast('warning', 'Journ\u00e9e requise', 'S\u00e9lectionnez au moins une journ\u00e9e de consommation.'); return; }
@@ -270,13 +419,13 @@
                 }
                 if (mode === 'per_day') {
                     const invalidContactDate = days.find(date => {
-                        const panel = panels.find(item => item.dataset.date === date);
-                        return !panel.querySelector('[data-day-pickup-name]').value.trim() || !panel.querySelector('[data-day-pickup-phone]').value.trim();
+                        const contact = dayContacts.find(item => item.dataset.contactDate === date);
+                        return !contact.querySelector('[data-day-pickup-name]').value.trim() || !contact.querySelector('[data-day-pickup-phone]').value.trim();
                     });
                     if (invalidContactDate) {
                         event.preventDefault();
                         toast('warning', 'Contact de retrait requis', `Renseignez le contact de retrait du ${dateLabel(invalidContactDate)}.`);
-                        panels.find(panel => panel.dataset.date === invalidContactDate)?.querySelector('[data-day-pickup-name]')?.focus();
+                        dayContacts.find(contact => contact.dataset.contactDate === invalidContactDate)?.querySelector('[data-day-pickup-name]')?.focus();
                         return;
                     }
                 }
@@ -284,8 +433,9 @@
                 const append = (name, value) => { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; hidden.append(input); };
                 days.forEach((date, dayIndex) => {
                     const panel = panels.find(item => item.dataset.date === date);
-                    const pickupName = mode === 'shared' ? form.querySelector('[name="shared_pickup_name"]').value.trim() : panel.querySelector('[data-day-pickup-name]').value.trim();
-                    const pickupPhone = mode === 'shared' ? form.querySelector('[name="shared_pickup_phone"]').value.trim() : panel.querySelector('[data-day-pickup-phone]').value.trim();
+                    const contact = dayContacts.find(item => item.dataset.contactDate === date);
+                    const pickupName = mode === 'shared' ? form.querySelector('[name="shared_pickup_name"]').value.trim() : contact.querySelector('[data-day-pickup-name]').value.trim();
+                    const pickupPhone = mode === 'shared' ? form.querySelector('[name="shared_pickup_phone"]').value.trim() : contact.querySelector('[data-day-pickup-phone]').value.trim();
                     append(`days[${dayIndex}][consumption_date]`, date);
                     append(`days[${dayIndex}][pickup_name]`, pickupName);
                     append(`days[${dayIndex}][pickup_phone]`, pickupPhone);

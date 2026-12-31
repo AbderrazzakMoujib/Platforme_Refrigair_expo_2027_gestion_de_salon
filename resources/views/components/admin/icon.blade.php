@@ -12,6 +12,23 @@
             <rect x="3" y="5" width="18" height="16" rx="2"/>
             <path d="M7 3v4M17 3v4M3 10h18"/>
             @break
+        @case('calendar-days')
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01M16 17h.01"/>
+            @break
+        @case('calendar-check')
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M7 3v4M17 3v4M3 10h18M8 15l2 2 4-4"/>
+            @break
+        @case('calendar-clock')
+            <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/><circle cx="15.5" cy="15.5" r="3.5"/><path d="M15.5 13.5v2l1.2.8"/>
+            @break
+        @case('utensils')
+            <path d="M7 2v7M4 2v4a3 3 0 0 0 6 0V2m-3 7v13M17 2v20m0-20c2.5 2 3 5 3 8h-3"/>
+            @break
+        @case('alert-triangle')
+            <path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>
+            @break
         @case('map')
             <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/>
             <path d="M9 3v15m6-12v15"/>
@@ -37,6 +54,15 @@
             <circle cx="9" cy="7" r="4"/>
             <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
             @break
+        @case('users-round')
+            <circle cx="9" cy="8" r="4"/><path d="M3 21v-2a6 6 0 0 1 12 0v2M16 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 3 4v2"/>
+            @break
+        @case('user-round')
+            <circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>
+            @break
+        @case('phone')
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.9.68 2.8a2 2 0 0 1-.45 2.11L8.07 9.93a16 16 0 0 0 6 6l1.3-1.27a2 2 0 0 1 2.11-.45c.9.33 1.84.56 2.8.68a2 2 0 0 1 1.72 2.03Z"/>
+            @break
         @case('storefront')
             <path d="M3 10h18l-2-6H5l-2 6Z"/>
             <path d="M4 10v10h16V10M9 20v-7h6v7M3 10c0 1.7 3 2.5 4.5 0 1.5 2.5 3 2.5 4.5 0 1.5 2.5 3 2.5 4.5 0 1.5 2.5 4.5 1.7 4.5 0"/>
@@ -55,6 +81,9 @@
             @break
         @case('box')
             <path d="m12 2 9 5-9 5-9-5 9-5ZM3 7v10l9 5 9-5V7M12 12v10"/>
+            @break
+        @case('package-check')
+            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9m-8-13.5L12 12m3 1 1.5 1.5L20 10"/>
             @break
         @case('inbox')
             <rect x="3" y="3" width="18" height="18" rx="2"/>
@@ -102,6 +131,18 @@
     @break
         @case('lock')
             <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>
+            @break
+        @case('lock-keyhole')
+            <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/><circle cx="12" cy="15" r="1"/><path d="M12 16v2"/>
+            @break
+        @case('file-text')
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>
+            @break
+        @case('file-check')
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6m-12 6 2 2 4-4"/>
+            @break
+        @case('copy')
+            <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
             @break
         @case('eye')
             <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>

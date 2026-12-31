@@ -22,7 +22,9 @@ use Illuminate\Support\Collection;
 
 class CateringOrderService
 {
-    /** Validate the fixed salon dates and configured advance deadline in Casablanca. */
+    public const GLOBAL_PREORDER_DEADLINE = '2027-01-01';
+
+    /** Validate a salon date and the global inclusive preorder deadline. */
     public function assertConsumptionDateAllowed(string $date, ?CarbonImmutable $now = null): void
     {
         $timezone = 'Africa/Casablanca';
@@ -36,19 +38,10 @@ class CateringOrderService
             throw ValidationException::withMessages(['consumption_date' => 'La date doit correspondre à un jour du salon, du '.$firstSalonDay->format('d/m/Y').' au '.$lastSalonDay->format('d/m/Y').'.']);
         }
 
-        $deadlineDate = $consumptionDate->subDays($settings->minimum_lead_days);
+        $deadlineDate = CarbonImmutable::parse(self::GLOBAL_PREORDER_DEADLINE, $timezone)->startOfDay();
 
         if ($now->startOfDay()->gt($deadlineDate)) {
-            throw ValidationException::withMessages(['consumption_date' => 'Le délai minimum de précommande est dépassé pour cette date.']);
-        }
-
-        if ($now->startOfDay()->equalTo($deadlineDate) && $settings->cutoff_time !== null) {
-            [$hour, $minute] = array_map('intval', explode(':', substr($settings->cutoff_time, 0, 5)));
-            $cutoff = $deadlineDate->setTime($hour, $minute);
-
-            if ($now->gt($cutoff)) {
-                throw ValidationException::withMessages(['consumption_date' => 'L’heure limite de précommande est dépassée.']);
-            }
+            throw ValidationException::withMessages(['consumption_date' => 'La date limite globale de précommande était le 1er janvier 2027 inclus.']);
         }
     }
 

@@ -114,16 +114,14 @@ class CateringAdminTest extends TestCase
         $this->actingAs($admin)->put(route('admin.catering.settings.update'), [
             'salon_starts_on' => '2027-03-10',
             'salon_ends_on' => '2027-03-12',
-            'minimum_lead_days' => 0,
-            'cutoff_time' => null,
         ])->assertRedirect();
 
         $settings = CateringSetting::current()->refresh();
         $this->assertSame('2027-03-10', $settings->salon_starts_on->format('Y-m-d'));
         $this->assertSame('2027-03-12', $settings->salon_ends_on->format('Y-m-d'));
-        app(CateringOrderService::class)->assertConsumptionDateAllowed('2027-03-11', CarbonImmutable::parse('2027-03-01', 'Africa/Casablanca'));
+        app(CateringOrderService::class)->assertConsumptionDateAllowed('2027-03-11', CarbonImmutable::parse('2026-12-31', 'Africa/Casablanca'));
         $this->expectException(ValidationException::class);
-        app(CateringOrderService::class)->assertConsumptionDateAllowed('2027-02-03', CarbonImmutable::parse('2027-03-01', 'Africa/Casablanca'));
+        app(CateringOrderService::class)->assertConsumptionDateAllowed('2027-02-03', CarbonImmutable::parse('2026-12-31', 'Africa/Casablanca'));
     }
 
     public function test_catalog_seed_contains_only_known_reference_prices_and_snapshot_is_not_rewritten(): void
@@ -223,22 +221,13 @@ class CateringAdminTest extends TestCase
         $this->assertStringContainsString('18.75', $content);
     }
 
-    public function test_deadline_uses_casablanca_and_setting_and_does_not_affect_historical_order_reads(): void
+    public function test_global_deadline_is_inclusive_on_january_first_and_does_not_affect_historical_order_reads(): void
     {
-        CateringSetting::current()->update(['minimum_lead_days' => 3, 'cutoff_time' => null]);
         $service = app(CateringOrderService::class);
-        $service->assertConsumptionDateAllowed('2027-02-04', CarbonImmutable::parse('2027-02-01 23:59:00', 'Africa/Casablanca'));
+        $service->assertConsumptionDateAllowed('2027-02-04', CarbonImmutable::parse('2027-01-01 23:59:59', 'Africa/Casablanca'));
         try {
-            $service->assertConsumptionDateAllowed('2027-02-04', CarbonImmutable::parse('2027-02-02 00:00:00', 'Africa/Casablanca'));
-            $this->fail('Expected the minimum lead deadline to reject a late order.');
-        } catch (ValidationException) {
-            $this->assertTrue(true);
-        }
-        CateringSetting::current()->update(['cutoff_time' => '12:00:00']);
-        $service->assertConsumptionDateAllowed('2027-02-04', CarbonImmutable::parse('2027-02-01 11:59:59', 'Africa/Casablanca'));
-        try {
-            $service->assertConsumptionDateAllowed('2027-02-04', CarbonImmutable::parse('2027-02-01 12:01:00', 'Africa/Casablanca'));
-            $this->fail('Expected configured cutoff to reject a late order.');
+            $service->assertConsumptionDateAllowed('2027-02-04', CarbonImmutable::parse('2027-01-02 00:00:00', 'Africa/Casablanca'));
+            $this->fail('Expected the global deadline to reject a late order.');
         } catch (ValidationException) {
             $this->assertTrue(true);
         }

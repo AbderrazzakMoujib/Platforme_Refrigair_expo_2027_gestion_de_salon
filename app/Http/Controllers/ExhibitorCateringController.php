@@ -39,9 +39,23 @@ class ExhibitorCateringController extends Controller
                 $value = $date->format('Y-m-d');
                 try {
                     $service->assertConsumptionDateAllowed($value, CarbonImmutable::now('Africa/Casablanca'));
-                    return ['value' => $value, 'label' => $date->format('d/m/Y'), 'available' => true, 'reason' => null];
+                    return [
+                        'value' => $value,
+                        'weekday' => ucfirst($date->locale('fr')->translatedFormat('l')),
+                        'full_date' => $date->locale('fr')->translatedFormat('d F Y'),
+                        'label' => $date->locale('fr')->translatedFormat('l d F Y'),
+                        'available' => true,
+                        'reason' => null,
+                    ];
                 } catch (ValidationException $exception) {
-                    return ['value' => $value, 'label' => $date->format('d/m/Y'), 'available' => false, 'reason' => collect($exception->errors())->flatten()->first()];
+                    return [
+                        'value' => $value,
+                        'weekday' => ucfirst($date->locale('fr')->translatedFormat('l')),
+                        'full_date' => $date->locale('fr')->translatedFormat('d F Y'),
+                        'label' => $date->locale('fr')->translatedFormat('l d F Y'),
+                        'available' => false,
+                        'reason' => collect($exception->errors())->flatten()->first(),
+                    ];
                 }
             })->values();
 
@@ -51,16 +65,23 @@ class ExhibitorCateringController extends Controller
             'productsByCategory' => $products->groupBy('category'),
             'settings' => $settings,
             'dates' => $dates,
+            'initialDays' => collect(old('days', []))->keyBy('consumption_date'),
             'idempotencyKey' => old('idempotency_key', (string) Str::uuid()),
         ]);
     }
 
     public function store(Request $request, CateringOrderService $catering, OrderService $finance): RedirectResponse
     {
-        if ($request->has('days')) {
+        $exhibitor = $request->user()->exhibitorProfile()->firstOrFail();
+        $registeredRc = trim((string) $exhibitor->rc_number);
+        $rcRules = $registeredRc !== ''
+            ? ['nullable', 'string', 'max:100']
+            : ['required', 'string', 'max:100'];
+
+        if ($request->has('pickup_mode')) {
             $data = $request->validate([
                 'idempotency_key' => ['required', 'uuid'],
-                'rc_number' => ['required', 'string', 'max:100'],
+                'rc_number' => $rcRules,
                 'pickup_mode' => ['required', Rule::in(['shared', 'per_day'])],
                 'shared_pickup_name' => ['required_if:pickup_mode,shared', 'nullable', 'string', 'max:191'],
                 'shared_pickup_phone' => ['required_if:pickup_mode,shared', 'nullable', 'string', 'max:50'],
@@ -79,7 +100,8 @@ class ExhibitorCateringController extends Controller
                 'days.*.items.required' => 'Ajoutez au moins une formule pour chaque journée sélectionnée.',
             ]);
 
-            $orders = $catering->submitMultiDayOrders($request->user(), $data, $data['rc_number'], $finance);
+            $rcNumber = $registeredRc !== '' ? $registeredRc : trim((string) $data['rc_number']);
+            $orders = $catering->submitMultiDayOrders($request->user(), $data, $rcNumber, $finance);
 
             return to_route('exhibitor.catering.orders.index')->with('status', sprintf(
                 '%d précommande(s) journalière(s) enregistrée(s) et transmise(s) au suivi Finance.',
@@ -89,7 +111,7 @@ class ExhibitorCateringController extends Controller
 
         $data = $request->validate([
             'idempotency_key' => ['required', 'uuid'],
-            'rc_number' => ['required', 'string', 'max:100'],
+            'rc_number' => $rcRules,
             'consumption_date' => ['required', 'date_format:Y-m-d'],
             'pickup_name' => ['required', 'string', 'max:191'],
             'pickup_phone' => ['required', 'string', 'max:50'],
@@ -103,7 +125,8 @@ class ExhibitorCateringController extends Controller
             'items.required' => 'Ajoutez au moins un article à votre précommande.',
         ]);
 
-        $order = $catering->submitOrder($request->user(), $data, $data['rc_number'], $finance);
+        $rcNumber = $registeredRc !== '' ? $registeredRc : trim((string) $data['rc_number']);
+        $order = $catering->submitOrder($request->user(), $data, $rcNumber, $finance);
 
         return to_route('exhibitor.catering.orders.show', $order)->with('status', 'Votre précommande a été enregistrée et transmise au suivi du salon. La facturation reste en attente de vérification par le Département Finance.');
     }
